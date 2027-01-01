@@ -53,12 +53,13 @@ function renderLeads() {
           </div>
         </div>
         <span class="pill ${lead.status}">${lead.status}</span>
+        ${lead.waStatus === 'sent' ? '<span class="pill sent" style="margin-left:4px;">WA SENT</span>' : ''}
       </div>
       <div class="lead-preview"><strong>Subject:</strong> ${escapeHtml(lead.subject)}\n\n${escapeHtml(lead.body)}</div>
       <div class="lead-actions">
         <button class="btn btn-secondary btn-sm" onclick="openEditModal('${lead.id}')">Edit Email / Content</button>
         <button class="btn btn-outline btn-sm" onclick="openIntelModal('${lead.id}')">History / 10 Details</button>
-        ${lead.phone ? `<button class="btn btn-outline btn-sm" onclick="openWhatsAppDraft('${lead.id}')">WhatsApp Draft</button>` : ''}
+        ${lead.phone ? `<button class="btn btn-outline btn-sm" onclick="openWhatsAppDraft('${lead.id}')">${lead.waStatus === 'sent' ? 'WA Already Done (Resend)' : 'WhatsApp Draft'}</button>` : ''}
         <button class="btn btn-outline btn-sm" onclick="regenerateLead('${lead.id}')">Regenerate AI</button>
         <button class="btn btn-danger btn-sm" onclick="deleteLead('${lead.id}')">Delete</button>
       </div>
@@ -227,13 +228,27 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
-window.openWhatsAppDraft = function(id) {
+window.openWhatsAppDraft = async function(id) {
   const lead = leads.find(l => l.id === id);
   if (!lead || !lead.phone) return alert('No phone number available for this lead.');
   let num = lead.phone.replace(/[^\d]/g, '');
   if (num.length === 10) num = '91' + num;
+
+  // Check if this phone number was already messaged on WhatsApp
+  const alreadyDone = leads.some(l => l.waStatus === 'sent' && l.phone && l.phone.replace(/[^\d]/g, '').endsWith(num.slice(-10)));
+  if (alreadyDone && lead.waStatus !== 'sent') {
+    if (!confirm(`WhatsApp message already sent to ${lead.phone}. Send again?`)) return;
+  }
+
   const text = `${lead.subject}\n\n${lead.body}`;
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+
+  await fetch(`/api/leads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ waStatus: 'sent', waSentAt: new Date().toISOString() })
+  });
+  await loadLeads();
 };
 
 // Import Contacts (.txt / .csv)
@@ -300,19 +315,58 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
     });
     const data = await res.json();
     const r = data.tailored;
+    const linkify = (str) => {
+      let s = escapeHtml(str);
+      s = s.replace(/(https?:\/\/[^\s|<]+)/g, '<a href="$1" target="_blank" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      s = s.replace(/(^|\s)((?:linkedin\.com|github\.com|kishorekannan93\.github\.io|winstagr\.netlify\.app)[^\s|<]*)/g, '$1<a href="https://$2" target="_blank" style="color:#1e40af;text-decoration:underline;">$2</a>');
+      s = s.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '<a href="mailto:$1" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      return s;
+    };
+
+    const skillsHtml = Array.isArray(r.skills)
+      ? `<ul style="margin:4px 0 8px 18px;padding:0;">${r.skills.map(s => `<li><strong>${escapeHtml(s.category)}:</strong> ${escapeHtml(s.items)}</li>`).join('')}</ul>`
+      : `<p>${escapeHtml(r.skills)}</p>`;
+
+    const expHtml = (r.experience || []).map(e => `
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(e.role)}${e.company ? ' | ' + escapeHtml(e.company) : ''}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(e.dates)}</span>
+        </div>
+        <ul style="margin:3px 0 0 18px;padding:0;">${(e.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const projHtml = (r.projects || []).map(p => `
+      <div style="margin-bottom:7px;">
+        <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+        <ul style="margin:2px 0 0 18px;padding:0;">${(p.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const edu = r.education || {};
     const html = `
-      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
-      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+      <div style="font-family:'Segoe UI',Arial,sans-serif;color:#111;font-size:10pt;line-height:1.35;">
+        <div style="text-align:center;margin-bottom:8px;">
+          <div style="font-size:16pt;font-weight:800;color:#1e3a8a;letter-spacing:0.5px;">${escapeHtml(r.name)}</div>
+          <div style="font-size:9.5pt;font-weight:600;margin:2px 0;">${escapeHtml(r.titleLine || '')}</div>
+          <div style="font-size:8.8pt;color:#1e40af;">${linkify(r.contactLine || '')}</div>
+        </div>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL SUMMARY</div>
+        <p style="margin:0 0 6px;">${escapeHtml(r.summary)}</p>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">TECHNICAL SKILLS</div>
+        ${skillsHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL EXPERIENCE</div>
+        ${expHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROJECTS</div>
+        ${projHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">EDUCATION</div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(edu.degree || '')}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(edu.dates || '')}</span>
+        </div>
+        <div style="font-size:9pt;">${escapeHtml(edu.details || '')}</div>
+      </div>
     `;
     document.getElementById('ats-preview-content').innerHTML = html;
     document.getElementById('ats-preview-card').classList.remove('hidden');
@@ -326,7 +380,7 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
 document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
   const content = document.getElementById('ats-preview-content').innerHTML;
   const win = window.open('', '_blank');
-  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.write(`<html><head><title>Resume</title><style>@page{size:A4;margin:0;}@media print{body{-webkit-print-color-adjust:exact;}}body{margin:0;padding:0.2in 0.3in;font-family:'Segoe UI',Arial,sans-serif;font-size:7.8pt;line-height:1.15;color:#111;}</style></head><body>${content}</body></html>`);
   win.document.close();
   win.focus();
   win.print();
@@ -460,13 +514,27 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
-window.openWhatsAppDraft = function(id) {
+window.openWhatsAppDraft = async function(id) {
   const lead = leads.find(l => l.id === id);
   if (!lead || !lead.phone) return alert('No phone number available for this lead.');
   let num = lead.phone.replace(/[^\d]/g, '');
   if (num.length === 10) num = '91' + num;
+
+  // Check if this phone number was already messaged on WhatsApp
+  const alreadyDone = leads.some(l => l.waStatus === 'sent' && l.phone && l.phone.replace(/[^\d]/g, '').endsWith(num.slice(-10)));
+  if (alreadyDone && lead.waStatus !== 'sent') {
+    if (!confirm(`WhatsApp message already sent to ${lead.phone}. Send again?`)) return;
+  }
+
   const text = `${lead.subject}\n\n${lead.body}`;
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+
+  await fetch(`/api/leads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ waStatus: 'sent', waSentAt: new Date().toISOString() })
+  });
+  await loadLeads();
 };
 
 // Import Contacts (.txt / .csv)
@@ -533,19 +601,58 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
     });
     const data = await res.json();
     const r = data.tailored;
+    const linkify = (str) => {
+      let s = escapeHtml(str);
+      s = s.replace(/(https?:\/\/[^\s|<]+)/g, '<a href="$1" target="_blank" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      s = s.replace(/(^|\s)((?:linkedin\.com|github\.com|kishorekannan93\.github\.io|winstagr\.netlify\.app)[^\s|<]*)/g, '$1<a href="https://$2" target="_blank" style="color:#1e40af;text-decoration:underline;">$2</a>');
+      s = s.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '<a href="mailto:$1" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      return s;
+    };
+
+    const skillsHtml = Array.isArray(r.skills)
+      ? `<ul style="margin:4px 0 8px 18px;padding:0;">${r.skills.map(s => `<li><strong>${escapeHtml(s.category)}:</strong> ${escapeHtml(s.items)}</li>`).join('')}</ul>`
+      : `<p>${escapeHtml(r.skills)}</p>`;
+
+    const expHtml = (r.experience || []).map(e => `
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(e.role)}${e.company ? ' | ' + escapeHtml(e.company) : ''}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(e.dates)}</span>
+        </div>
+        <ul style="margin:3px 0 0 18px;padding:0;">${(e.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const projHtml = (r.projects || []).map(p => `
+      <div style="margin-bottom:7px;">
+        <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+        <ul style="margin:2px 0 0 18px;padding:0;">${(p.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const edu = r.education || {};
     const html = `
-      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
-      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+      <div style="font-family:'Segoe UI',Arial,sans-serif;color:#111;font-size:10pt;line-height:1.35;">
+        <div style="text-align:center;margin-bottom:8px;">
+          <div style="font-size:16pt;font-weight:800;color:#1e3a8a;letter-spacing:0.5px;">${escapeHtml(r.name)}</div>
+          <div style="font-size:9.5pt;font-weight:600;margin:2px 0;">${escapeHtml(r.titleLine || '')}</div>
+          <div style="font-size:8.8pt;color:#1e40af;">${linkify(r.contactLine || '')}</div>
+        </div>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL SUMMARY</div>
+        <p style="margin:0 0 6px;">${escapeHtml(r.summary)}</p>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">TECHNICAL SKILLS</div>
+        ${skillsHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL EXPERIENCE</div>
+        ${expHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROJECTS</div>
+        ${projHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">EDUCATION</div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(edu.degree || '')}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(edu.dates || '')}</span>
+        </div>
+        <div style="font-size:9pt;">${escapeHtml(edu.details || '')}</div>
+      </div>
     `;
     document.getElementById('ats-preview-content').innerHTML = html;
     document.getElementById('ats-preview-card').classList.remove('hidden');
@@ -559,7 +666,7 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
 document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
   const content = document.getElementById('ats-preview-content').innerHTML;
   const win = window.open('', '_blank');
-  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.write(`<html><head><title>Resume</title><style>@page{size:A4;margin:0;}@media print{body{-webkit-print-color-adjust:exact;}}body{margin:0;padding:0.2in 0.3in;font-family:'Segoe UI',Arial,sans-serif;font-size:7.8pt;line-height:1.15;color:#111;}</style></head><body>${content}</body></html>`);
   win.document.close();
   win.focus();
   win.print();
@@ -663,13 +770,27 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
-window.openWhatsAppDraft = function(id) {
+window.openWhatsAppDraft = async function(id) {
   const lead = leads.find(l => l.id === id);
   if (!lead || !lead.phone) return alert('No phone number available for this lead.');
   let num = lead.phone.replace(/[^\d]/g, '');
   if (num.length === 10) num = '91' + num;
+
+  // Check if this phone number was already messaged on WhatsApp
+  const alreadyDone = leads.some(l => l.waStatus === 'sent' && l.phone && l.phone.replace(/[^\d]/g, '').endsWith(num.slice(-10)));
+  if (alreadyDone && lead.waStatus !== 'sent') {
+    if (!confirm(`WhatsApp message already sent to ${lead.phone}. Send again?`)) return;
+  }
+
   const text = `${lead.subject}\n\n${lead.body}`;
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+
+  await fetch(`/api/leads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ waStatus: 'sent', waSentAt: new Date().toISOString() })
+  });
+  await loadLeads();
 };
 
 // Import Contacts (.txt / .csv)
@@ -736,19 +857,58 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
     });
     const data = await res.json();
     const r = data.tailored;
+    const linkify = (str) => {
+      let s = escapeHtml(str);
+      s = s.replace(/(https?:\/\/[^\s|<]+)/g, '<a href="$1" target="_blank" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      s = s.replace(/(^|\s)((?:linkedin\.com|github\.com|kishorekannan93\.github\.io|winstagr\.netlify\.app)[^\s|<]*)/g, '$1<a href="https://$2" target="_blank" style="color:#1e40af;text-decoration:underline;">$2</a>');
+      s = s.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '<a href="mailto:$1" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      return s;
+    };
+
+    const skillsHtml = Array.isArray(r.skills)
+      ? `<ul style="margin:4px 0 8px 18px;padding:0;">${r.skills.map(s => `<li><strong>${escapeHtml(s.category)}:</strong> ${escapeHtml(s.items)}</li>`).join('')}</ul>`
+      : `<p>${escapeHtml(r.skills)}</p>`;
+
+    const expHtml = (r.experience || []).map(e => `
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(e.role)}${e.company ? ' | ' + escapeHtml(e.company) : ''}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(e.dates)}</span>
+        </div>
+        <ul style="margin:3px 0 0 18px;padding:0;">${(e.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const projHtml = (r.projects || []).map(p => `
+      <div style="margin-bottom:7px;">
+        <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+        <ul style="margin:2px 0 0 18px;padding:0;">${(p.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const edu = r.education || {};
     const html = `
-      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
-      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+      <div style="font-family:'Segoe UI',Arial,sans-serif;color:#111;font-size:10pt;line-height:1.35;">
+        <div style="text-align:center;margin-bottom:8px;">
+          <div style="font-size:16pt;font-weight:800;color:#1e3a8a;letter-spacing:0.5px;">${escapeHtml(r.name)}</div>
+          <div style="font-size:9.5pt;font-weight:600;margin:2px 0;">${escapeHtml(r.titleLine || '')}</div>
+          <div style="font-size:8.8pt;color:#1e40af;">${linkify(r.contactLine || '')}</div>
+        </div>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL SUMMARY</div>
+        <p style="margin:0 0 6px;">${escapeHtml(r.summary)}</p>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">TECHNICAL SKILLS</div>
+        ${skillsHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL EXPERIENCE</div>
+        ${expHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROJECTS</div>
+        ${projHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">EDUCATION</div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(edu.degree || '')}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(edu.dates || '')}</span>
+        </div>
+        <div style="font-size:9pt;">${escapeHtml(edu.details || '')}</div>
+      </div>
     `;
     document.getElementById('ats-preview-content').innerHTML = html;
     document.getElementById('ats-preview-card').classList.remove('hidden');
@@ -762,7 +922,7 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
 document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
   const content = document.getElementById('ats-preview-content').innerHTML;
   const win = window.open('', '_blank');
-  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.write(`<html><head><title>Resume</title><style>@page{size:A4;margin:0;}@media print{body{-webkit-print-color-adjust:exact;}}body{margin:0;padding:0.2in 0.3in;font-family:'Segoe UI',Arial,sans-serif;font-size:7.8pt;line-height:1.15;color:#111;}</style></head><body>${content}</body></html>`);
   win.document.close();
   win.focus();
   win.print();
@@ -867,13 +1027,27 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
-window.openWhatsAppDraft = function(id) {
+window.openWhatsAppDraft = async function(id) {
   const lead = leads.find(l => l.id === id);
   if (!lead || !lead.phone) return alert('No phone number available for this lead.');
   let num = lead.phone.replace(/[^\d]/g, '');
   if (num.length === 10) num = '91' + num;
+
+  // Check if this phone number was already messaged on WhatsApp
+  const alreadyDone = leads.some(l => l.waStatus === 'sent' && l.phone && l.phone.replace(/[^\d]/g, '').endsWith(num.slice(-10)));
+  if (alreadyDone && lead.waStatus !== 'sent') {
+    if (!confirm(`WhatsApp message already sent to ${lead.phone}. Send again?`)) return;
+  }
+
   const text = `${lead.subject}\n\n${lead.body}`;
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+
+  await fetch(`/api/leads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ waStatus: 'sent', waSentAt: new Date().toISOString() })
+  });
+  await loadLeads();
 };
 
 // Import Contacts (.txt / .csv)
@@ -940,19 +1114,58 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
     });
     const data = await res.json();
     const r = data.tailored;
+    const linkify = (str) => {
+      let s = escapeHtml(str);
+      s = s.replace(/(https?:\/\/[^\s|<]+)/g, '<a href="$1" target="_blank" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      s = s.replace(/(^|\s)((?:linkedin\.com|github\.com|kishorekannan93\.github\.io|winstagr\.netlify\.app)[^\s|<]*)/g, '$1<a href="https://$2" target="_blank" style="color:#1e40af;text-decoration:underline;">$2</a>');
+      s = s.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '<a href="mailto:$1" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      return s;
+    };
+
+    const skillsHtml = Array.isArray(r.skills)
+      ? `<ul style="margin:4px 0 8px 18px;padding:0;">${r.skills.map(s => `<li><strong>${escapeHtml(s.category)}:</strong> ${escapeHtml(s.items)}</li>`).join('')}</ul>`
+      : `<p>${escapeHtml(r.skills)}</p>`;
+
+    const expHtml = (r.experience || []).map(e => `
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(e.role)}${e.company ? ' | ' + escapeHtml(e.company) : ''}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(e.dates)}</span>
+        </div>
+        <ul style="margin:3px 0 0 18px;padding:0;">${(e.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const projHtml = (r.projects || []).map(p => `
+      <div style="margin-bottom:7px;">
+        <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+        <ul style="margin:2px 0 0 18px;padding:0;">${(p.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const edu = r.education || {};
     const html = `
-      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
-      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+      <div style="font-family:'Segoe UI',Arial,sans-serif;color:#111;font-size:10pt;line-height:1.35;">
+        <div style="text-align:center;margin-bottom:8px;">
+          <div style="font-size:16pt;font-weight:800;color:#1e3a8a;letter-spacing:0.5px;">${escapeHtml(r.name)}</div>
+          <div style="font-size:9.5pt;font-weight:600;margin:2px 0;">${escapeHtml(r.titleLine || '')}</div>
+          <div style="font-size:8.8pt;color:#1e40af;">${linkify(r.contactLine || '')}</div>
+        </div>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL SUMMARY</div>
+        <p style="margin:0 0 6px;">${escapeHtml(r.summary)}</p>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">TECHNICAL SKILLS</div>
+        ${skillsHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL EXPERIENCE</div>
+        ${expHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROJECTS</div>
+        ${projHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">EDUCATION</div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(edu.degree || '')}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(edu.dates || '')}</span>
+        </div>
+        <div style="font-size:9pt;">${escapeHtml(edu.details || '')}</div>
+      </div>
     `;
     document.getElementById('ats-preview-content').innerHTML = html;
     document.getElementById('ats-preview-card').classList.remove('hidden');
@@ -966,7 +1179,7 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
 document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
   const content = document.getElementById('ats-preview-content').innerHTML;
   const win = window.open('', '_blank');
-  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.write(`<html><head><title>Resume</title><style>@page{size:A4;margin:0;}@media print{body{-webkit-print-color-adjust:exact;}}body{margin:0;padding:0.2in 0.3in;font-family:'Segoe UI',Arial,sans-serif;font-size:7.8pt;line-height:1.15;color:#111;}</style></head><body>${content}</body></html>`);
   win.document.close();
   win.focus();
   win.print();
@@ -1007,6 +1220,27 @@ document.getElementById('btn-match-jobs').addEventListener('click', async () => 
   `).join('');
 });
 };
+
+// Bulk WhatsApp Drafts
+document.getElementById('btn-bulk-whatsapp').addEventListener('click', async () => {
+  if (selectedIds.size === 0) return alert('Select at least one lead first.');
+  const targets = leads.filter(l => selectedIds.has(l.id) && l.phone && l.waStatus !== 'sent');
+  if (targets.length === 0) return alert('No pending phone numbers in your selection.');
+  if (!confirm(`Open WhatsApp drafts for ${targets.length} selected contacts? (Allow pop-ups if prompted)`)) return;
+
+  for (const lead of targets) {
+    let num = lead.phone.replace(/[^\d]/g, '');
+    if (num.length === 10) num = '91' + num;
+    const text = `${lead.subject}\n\n${lead.body}`;
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+    await fetch(`/api/leads/${lead.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ waStatus: 'sent', waSentAt: new Date().toISOString() })
+    });
+  }
+  await loadLeads();
+});
 
 // Bulk Delete
 document.getElementById('btn-bulk-delete').addEventListener('click', async () => {
@@ -1095,13 +1329,27 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
-window.openWhatsAppDraft = function(id) {
+window.openWhatsAppDraft = async function(id) {
   const lead = leads.find(l => l.id === id);
   if (!lead || !lead.phone) return alert('No phone number available for this lead.');
   let num = lead.phone.replace(/[^\d]/g, '');
   if (num.length === 10) num = '91' + num;
+
+  // Check if this phone number was already messaged on WhatsApp
+  const alreadyDone = leads.some(l => l.waStatus === 'sent' && l.phone && l.phone.replace(/[^\d]/g, '').endsWith(num.slice(-10)));
+  if (alreadyDone && lead.waStatus !== 'sent') {
+    if (!confirm(`WhatsApp message already sent to ${lead.phone}. Send again?`)) return;
+  }
+
   const text = `${lead.subject}\n\n${lead.body}`;
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+
+  await fetch(`/api/leads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ waStatus: 'sent', waSentAt: new Date().toISOString() })
+  });
+  await loadLeads();
 };
 
 // Import Contacts (.txt / .csv)
@@ -1168,19 +1416,58 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
     });
     const data = await res.json();
     const r = data.tailored;
+    const linkify = (str) => {
+      let s = escapeHtml(str);
+      s = s.replace(/(https?:\/\/[^\s|<]+)/g, '<a href="$1" target="_blank" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      s = s.replace(/(^|\s)((?:linkedin\.com|github\.com|kishorekannan93\.github\.io|winstagr\.netlify\.app)[^\s|<]*)/g, '$1<a href="https://$2" target="_blank" style="color:#1e40af;text-decoration:underline;">$2</a>');
+      s = s.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '<a href="mailto:$1" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      return s;
+    };
+
+    const skillsHtml = Array.isArray(r.skills)
+      ? `<ul style="margin:4px 0 8px 18px;padding:0;">${r.skills.map(s => `<li><strong>${escapeHtml(s.category)}:</strong> ${escapeHtml(s.items)}</li>`).join('')}</ul>`
+      : `<p>${escapeHtml(r.skills)}</p>`;
+
+    const expHtml = (r.experience || []).map(e => `
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(e.role)}${e.company ? ' | ' + escapeHtml(e.company) : ''}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(e.dates)}</span>
+        </div>
+        <ul style="margin:3px 0 0 18px;padding:0;">${(e.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const projHtml = (r.projects || []).map(p => `
+      <div style="margin-bottom:7px;">
+        <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+        <ul style="margin:2px 0 0 18px;padding:0;">${(p.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const edu = r.education || {};
     const html = `
-      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
-      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+      <div style="font-family:'Segoe UI',Arial,sans-serif;color:#111;font-size:10pt;line-height:1.35;">
+        <div style="text-align:center;margin-bottom:8px;">
+          <div style="font-size:16pt;font-weight:800;color:#1e3a8a;letter-spacing:0.5px;">${escapeHtml(r.name)}</div>
+          <div style="font-size:9.5pt;font-weight:600;margin:2px 0;">${escapeHtml(r.titleLine || '')}</div>
+          <div style="font-size:8.8pt;color:#1e40af;">${linkify(r.contactLine || '')}</div>
+        </div>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL SUMMARY</div>
+        <p style="margin:0 0 6px;">${escapeHtml(r.summary)}</p>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">TECHNICAL SKILLS</div>
+        ${skillsHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL EXPERIENCE</div>
+        ${expHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROJECTS</div>
+        ${projHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">EDUCATION</div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(edu.degree || '')}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(edu.dates || '')}</span>
+        </div>
+        <div style="font-size:9pt;">${escapeHtml(edu.details || '')}</div>
+      </div>
     `;
     document.getElementById('ats-preview-content').innerHTML = html;
     document.getElementById('ats-preview-card').classList.remove('hidden');
@@ -1194,7 +1481,7 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
 document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
   const content = document.getElementById('ats-preview-content').innerHTML;
   const win = window.open('', '_blank');
-  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.write(`<html><head><title>Resume</title><style>@page{size:A4;margin:0;}@media print{body{-webkit-print-color-adjust:exact;}}body{margin:0;padding:0.2in 0.3in;font-family:'Segoe UI',Arial,sans-serif;font-size:7.8pt;line-height:1.15;color:#111;}</style></head><body>${content}</body></html>`);
   win.document.close();
   win.focus();
   win.print();
@@ -1487,13 +1774,27 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
-window.openWhatsAppDraft = function(id) {
+window.openWhatsAppDraft = async function(id) {
   const lead = leads.find(l => l.id === id);
   if (!lead || !lead.phone) return alert('No phone number available for this lead.');
   let num = lead.phone.replace(/[^\d]/g, '');
   if (num.length === 10) num = '91' + num;
+
+  // Check if this phone number was already messaged on WhatsApp
+  const alreadyDone = leads.some(l => l.waStatus === 'sent' && l.phone && l.phone.replace(/[^\d]/g, '').endsWith(num.slice(-10)));
+  if (alreadyDone && lead.waStatus !== 'sent') {
+    if (!confirm(`WhatsApp message already sent to ${lead.phone}. Send again?`)) return;
+  }
+
   const text = `${lead.subject}\n\n${lead.body}`;
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+
+  await fetch(`/api/leads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ waStatus: 'sent', waSentAt: new Date().toISOString() })
+  });
+  await loadLeads();
 };
 
 // Import Contacts (.txt / .csv)
@@ -1560,19 +1861,58 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
     });
     const data = await res.json();
     const r = data.tailored;
+    const linkify = (str) => {
+      let s = escapeHtml(str);
+      s = s.replace(/(https?:\/\/[^\s|<]+)/g, '<a href="$1" target="_blank" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      s = s.replace(/(^|\s)((?:linkedin\.com|github\.com|kishorekannan93\.github\.io|winstagr\.netlify\.app)[^\s|<]*)/g, '$1<a href="https://$2" target="_blank" style="color:#1e40af;text-decoration:underline;">$2</a>');
+      s = s.replace(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '<a href="mailto:$1" style="color:#1e40af;text-decoration:underline;">$1</a>');
+      return s;
+    };
+
+    const skillsHtml = Array.isArray(r.skills)
+      ? `<ul style="margin:4px 0 8px 18px;padding:0;">${r.skills.map(s => `<li><strong>${escapeHtml(s.category)}:</strong> ${escapeHtml(s.items)}</li>`).join('')}</ul>`
+      : `<p>${escapeHtml(r.skills)}</p>`;
+
+    const expHtml = (r.experience || []).map(e => `
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(e.role)}${e.company ? ' | ' + escapeHtml(e.company) : ''}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(e.dates)}</span>
+        </div>
+        <ul style="margin:3px 0 0 18px;padding:0;">${(e.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const projHtml = (r.projects || []).map(p => `
+      <div style="margin-bottom:7px;">
+        <div style="font-weight:700;">${escapeHtml(p.title)}</div>
+        <ul style="margin:2px 0 0 18px;padding:0;">${(p.bullets || []).map(b => `<li>${linkify(b)}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+
+    const edu = r.education || {};
     const html = `
-      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
-      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
-      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
-      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+      <div style="font-family:'Segoe UI',Arial,sans-serif;color:#111;font-size:10pt;line-height:1.35;">
+        <div style="text-align:center;margin-bottom:8px;">
+          <div style="font-size:16pt;font-weight:800;color:#1e3a8a;letter-spacing:0.5px;">${escapeHtml(r.name)}</div>
+          <div style="font-size:9.5pt;font-weight:600;margin:2px 0;">${escapeHtml(r.titleLine || '')}</div>
+          <div style="font-size:8.8pt;color:#1e40af;">${linkify(r.contactLine || '')}</div>
+        </div>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL SUMMARY</div>
+        <p style="margin:0 0 6px;">${escapeHtml(r.summary)}</p>
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">TECHNICAL SKILLS</div>
+        ${skillsHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROFESSIONAL EXPERIENCE</div>
+        ${expHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">PROJECTS</div>
+        ${projHtml}
+        <div style="font-size:10pt;font-weight:800;color:#1e3a8a;border-bottom:1.5px solid #1e3a8a;padding-bottom:2px;margin:8px 0 5px;">EDUCATION</div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;">
+          <span>${escapeHtml(edu.degree || '')}</span>
+          <span style="font-style:italic;font-weight:400;">${escapeHtml(edu.dates || '')}</span>
+        </div>
+        <div style="font-size:9pt;">${escapeHtml(edu.details || '')}</div>
+      </div>
     `;
     document.getElementById('ats-preview-content').innerHTML = html;
     document.getElementById('ats-preview-card').classList.remove('hidden');
@@ -1586,7 +1926,7 @@ document.getElementById('btn-tailor-resume').addEventListener('click', async () 
 document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
   const content = document.getElementById('ats-preview-content').innerHTML;
   const win = window.open('', '_blank');
-  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.write(`<html><head><title>Resume</title><style>@page{size:A4;margin:0;}@media print{body{-webkit-print-color-adjust:exact;}}body{margin:0;padding:0.2in 0.3in;font-family:'Segoe UI',Arial,sans-serif;font-size:7.8pt;line-height:1.15;color:#111;}</style></head><body>${content}</body></html>`);
   win.document.close();
   win.focus();
   win.print();

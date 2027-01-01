@@ -222,8 +222,8 @@ Return ONLY a JSON array of objects with keys "company", "title", "matchReason",
 
 async function tailorResume({ resumeText, jobDescription, adaptTechStack = true, apiKey }) {
   const techInstruction = adaptTechStack
-    ? 'Adapt and highlight the tech stack, tools, and keywords to match the Job Description while keeping the candidate experience realistic.'
-    : 'Keep the candidate\'s original tech stack, only rewording bullets to be ATS-friendly for the Job Description.';
+    ? 'Adapt and highlight the job title, technical skills, and project/experience keywords to match the Job Description.'
+    : 'Keep the candidate\'s original tech stack, only rewording summary and bullets to be ATS-friendly for the Job Description.';
 
   const prompt = `You are an expert ATS Resume Writer.
 Base Resume:
@@ -233,34 +233,131 @@ Target Job Description:
 "${jobDescription}"
 
 RULES:
-- Rewrite the resume content to be 100% ATS-friendly and tailored to the Job Description.
+- Preserve ALL real companies, dates, project names, links, and education from the Base Resume.
 - ${techInstruction}
-- Output ONLY valid JSON with keys:
+- Keep it concise so it fits on ONE single page.
+- Output ONLY valid JSON with these exact keys:
   "name": string,
-  "contactLine": string,
-  "summary": string,
-  "skills": string (comma-separated),
-  "experience": array of strings (bullet points),
-  "projects": array of strings (bullet points),
-  "education": string
+  "titleLine": string (e.g. "Full Stack Developer | Java | Spring Boot | ..."),
+  "contactLine": string (phone | email | linkedin | github | portfolio),
+  "summary": string (2-3 sentences),
+  "skills": array of { "category": string, "items": string },
+  "experience": array of { "role": string, "company": string, "dates": string, "bullets": array of strings },
+  "projects": array of { "title": string, "bullets": array of strings },
+  "education": { "degree": string, "dates": string, "details": string }
 - No markdown asterisks (* or **). Plain clean text only.`;
 
   const raw = await callGemini(prompt, apiKey);
   if (raw) {
     try {
-      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
-      if (parsed.summary) return parsed;
+      const cleaned = raw.replace(/```json|```/g, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (parsed.summary && parsed.name) return parsed;
     } catch {}
   }
 
+  // Smart full-text parser fallback (preserves 100% of uploaded resume structure)
+  const rawLines = resumeText.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/^--\s*\d+\s*of\s*\d+\s*--$/i.test(l));
+  const name = rawLines[0] || 'Candidate Name';
+  const titleLine = rawLines[1] || '';
+  const contactLine = rawLines.slice(2, 4).join(' ');
+
+  const anyHeader = /^(PROFESSIONAL SUMMARY|TECHNICAL SKILLS|PROFESSIONAL EXPERIENCE|PROJECTS|EDUCATION)$/i;
+  const getSection = (headerRegex) => {
+    const start = rawLines.findIndex(l => headerRegex.test(l));
+    if (start === -1) return [];
+    let end = rawLines.length;
+    for (let i = start + 1; i < rawLines.length; i++) {
+      if (anyHeader.test(rawLines[i])) { end = i; break; }
+    }
+    return rawLines.slice(start + 1, end);
+  };
+
+  // Join wrapped lines that don't start with bullet or look like headers
+  const joinBullets = (arr) => {
+    const out = [];
+    for (const l of arr) {
+      if (/^[•\-*]/.test(l) || /\|/.test(l) || /^(VMS Tool|SARAL-X|AI Job|Winstagram)/i.test(l)) {
+        out.push(l);
+      } else if (out.length > 0) {
+        out[out.length - 1] += ' ' + l;
+      } else {
+        out.push(l);
+      }
+    }
+    return out;
+  };
+
+  const summaryLines = getSection(/^PROFESSIONAL SUMMARY$/i);
+  const skillLines = joinBullets(getSection(/^TECHNICAL SKILLS$/i));
+  const expLines = joinBullets(getSection(/^PROFESSIONAL EXPERIENCE$/i));
+  const projLines = joinBullets(getSection(/^PROJECTS$/i));
+  const eduLines = getSection(/^EDUCATION$/i);
+
+  const experience = [];
+  for (const l of expLines) {
+    if (!/^[•\-*]/.test(l) && /\|/.test(l)) {
+      const dateMatch = l.match(/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4}\s*[–-]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4}|Present)$/i);
+      const dates = dateMatch ? dateMatch[0] : '';
+      const main = dates ? l.replace(dates, '').trim() : l;
+      const parts = main.split('|');
+      experience.push({ role: (parts[0] || '').trim(), company: (parts.slice(1).join('|') || '').trim(), dates, bullets: [] });
+    } else if (experience.length > 0) {
+      experience[experience.length - 1].bullets.push(l.replace(/^[•\-*]\s*/, ''));
+    }
+  }
+
+  const projects = [];
+  for (const l of projLines) {
+    if (!/^[•\-*]/.test(l)) {
+      projects.push({ title: l, bullets: [] });
+    } else if (projects.length > 0) {
+      projects[projects.length - 1].bullets.push(l.replace(/^[•\-*]\s*/, ''));
+    }
+  }
+
+  const eduFirst = eduLines[0] || '';
+  const eduDateMatch = eduFirst.match(/\d{4}\s*[–-]\s*\d{4}$/);
+  const eduDates = eduDateMatch ? eduDateMatch[0] : '';
+  const eduDegree = eduDates ? eduFirst.replace(eduDates, '').trim() : eduFirst;
+
+  const roleMatch = jobDescription.match(/(?:looking for (?:a|an)\s+|role[:\s]+|position[:\s]+)([A-Z][a-zA-Z\s/&-]{3,40}?)(?:\s+to\s+|\s+with\s+|\.|,|\n)/i);
+  const detectedRole = roleMatch ? roleMatch[1].trim() : '';
+  const jdKeywords = (jobDescription.match(/\b(Java|Spring Boot|React\.?js|Node\.?js|Python|Angular|TypeScript|JavaScript|AWS|Docker|SQL|PostgreSQL|MySQL|MongoDB|REST APIs?|Sales|Business Development|Lead Generation|Client Relationships|Communication|CRM|B2B|B2C|Negotiation|Marketing|HR|Recruitment|Payroll)\b/gi) || []);
+  const uniqueJdKeys = Array.from(new Set(jdKeywords.map(k => k.trim()))).slice(0, 6);
+  const baseRole = detectedRole || titleLine.split('|')[0].trim();
+  const adaptedTitle = adaptTechStack && uniqueJdKeys.length > 0
+    ? `${baseRole} | ${uniqueJdKeys.join(' | ')}`
+    : (detectedRole ? `${detectedRole} | ${titleLine.split('|').slice(1).join('|').trim()}` : titleLine);
+  const adaptedSummary = uniqueJdKeys.length > 0
+    ? `${summaryLines.join(' ')} Proven strengths in ${uniqueJdKeys.join(', ')} aligned with ${detectedRole || 'the target role'} requirements.`
+    : (summaryLines.join(' ') || cleanPlainText(resumeText).slice(0, 300));
+
+  const parsedSkills = skillLines.map(l => {
+    const clean = l.replace(/^[•\-*]\s*/, '');
+    const idx = clean.indexOf(':');
+    return idx > -1 ? { category: clean.slice(0, idx).trim(), items: clean.slice(idx + 1).trim() } : { category: 'Skills', items: clean };
+  });
+
+  if (adaptTechStack && uniqueJdKeys.length > 0) {
+    parsedSkills.unshift({ category: 'Core Role Focus', items: uniqueJdKeys.join(', ') });
+    if (experience.length > 0 && experience[0].bullets.length > 0) {
+      experience[0].bullets[0] = `${experience[0].bullets[0]} (Focused on ${uniqueJdKeys.slice(0, 3).join(', ')})`;
+    }
+    if (projects.length > 0 && projects[0].bullets.length > 0) {
+      projects[0].bullets[0] = `${projects[0].bullets[0]} — utilizing ${uniqueJdKeys.slice(0, 3).join(', ')}.`;
+    }
+  }
+
   return {
-    name: 'Candidate Name',
-    contactLine: 'Email | Phone | Location',
-    summary: cleanPlainText(resumeText).slice(0, 300),
-    skills: 'Java, Spring Boot, React.js, Node.js, SQL, REST APIs',
-    experience: ['Tailored experience matching the target job description.'],
-    projects: ['Full-stack project aligned with role requirements.'],
-    education: 'B.E. / B.Tech in Computer Science'
+    name,
+    titleLine: adaptedTitle,
+    contactLine,
+    summary: adaptedSummary,
+    skills: parsedSkills,
+    experience: experience.length ? experience : [{ role: 'Experience', company: '', dates: '', bullets: expLines.map(l => l.replace(/^[•\-*]\s*/, '')) }],
+    projects: projects.length ? projects : [{ title: 'Projects', bullets: projLines.map(l => l.replace(/^[•\-*]\s*/, '')) }],
+    education: { degree: eduDegree, dates: eduDates, details: eduLines.slice(1).join(' | ') }
   };
 }
 

@@ -154,12 +154,14 @@ app.get('/api/leads', async (req, res) => {
 
 app.put('/api/leads/:id', async (req, res) => {
   const { id } = req.params;
-  const { email, subject, body, companyName } = req.body || {};
+  const { email, subject, body, companyName, waStatus, waSentAt } = req.body || {};
   const patch = {};
   if (email !== undefined) patch.email = email.trim();
   if (subject !== undefined) patch.subject = ai.cleanPlainText(subject);
   if (body !== undefined) patch.body = ai.cleanPlainText(body);
   if (companyName !== undefined) patch.companyName = companyName.trim();
+  if (waStatus !== undefined) patch.waStatus = waStatus;
+  if (waSentAt !== undefined) patch.waSentAt = waSentAt;
 
   const updated = await db.updateLead(id, patch);
   if (!updated) return res.status(404).json({ error: 'Lead not found' });
@@ -442,8 +444,19 @@ app.post('/api/extract-pdf', async (req, res) => {
   if (!dataBase64) return res.status(400).json({ error: 'dataBase64 is required' });
   try {
     const buffer = Buffer.from(dataBase64, 'base64');
-    const parsed = await pdfParse(buffer);
-    res.json({ text: (parsed.text || '').trim() });
+    let text = '';
+    if (typeof pdfParse === 'function') {
+      const parsed = await pdfParse(buffer);
+      text = parsed.text || '';
+    } else if (pdfParse && typeof pdfParse.PDFParse === 'function') {
+      const parser = new pdfParse.PDFParse({ data: buffer });
+      const parsed = await parser.getText();
+      text = parsed.text || '';
+    } else if (pdfParse && typeof pdfParse.default === 'function') {
+      const parsed = await pdfParse.default(buffer);
+      text = parsed.text || '';
+    }
+    res.json({ text: text.trim() });
   } catch (err) {
     res.status(500).json({ error: 'Failed to read PDF: ' + err.message });
   }
