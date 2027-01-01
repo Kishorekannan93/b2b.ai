@@ -159,8 +159,15 @@
         <h2>ATS Resume Tailor &amp; Instant PDF</h2>
         <p class="muted">Paste your base resume and the target Job Description. AI will tailor your summary, skills, and bullets to be 100% ATS-friendly without changing the clean layout.</p>
         <div class="form-group">
-          <label for="ats-resume-input">Your Base Resume (Paste Text)</label>
-          <textarea id="ats-resume-input" rows="5" placeholder="Paste your current resume text here..."></textarea>
+          <label for="ats-resume-input">Your Base Resume (Upload Old PDF or Paste Text)</label>
+          <div style="margin-bottom:8px;">
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              Upload Old Resume (PDF)
+              <input type="file" id="ats-pdf-upload" accept=".pdf" style="display:none;" />
+            </label>
+            <span id="ats-pdf-status" class="muted" style="margin-left:8px;font-size:0.85rem;"></span>
+          </div>
+          <textarea id="ats-resume-input" rows="5" placeholder="Upload your old PDF above or paste your current resume text here..."></textarea>
         </div>
         <div class="form-group">
           <label for="ats-jd-input">Target Job Description (JD)</label>

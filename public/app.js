@@ -256,6 +256,31 @@ document.getElementById('contacts-upload').addEventListener('change', e => {
   reader.readAsText(file);
 });
 
+// Upload Old Resume PDF for ATS Tailor
+document.getElementById('ats-pdf-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('ats-pdf-status');
+  statusEl.textContent = 'Reading PDF...';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/extract-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.text) {
+      document.getElementById('ats-resume-input').value = data.text;
+      statusEl.textContent = `Loaded: ${file.name}`;
+    } else {
+      statusEl.textContent = data.error || 'Could not extract text from PDF.';
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
 // ATS Resume Tailor & Instant PDF
 document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
   const resumeText = document.getElementById('ats-resume-input').value.trim();
@@ -464,6 +489,31 @@ document.getElementById('contacts-upload').addEventListener('change', e => {
   reader.readAsText(file);
 });
 
+// Upload Old Resume PDF for ATS Tailor
+document.getElementById('ats-pdf-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('ats-pdf-status');
+  statusEl.textContent = 'Reading PDF...';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/extract-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.text) {
+      document.getElementById('ats-resume-input').value = data.text;
+      statusEl.textContent = `Loaded: ${file.name}`;
+    } else {
+      statusEl.textContent = data.error || 'Could not extract text from PDF.';
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
 // ATS Resume Tailor & Instant PDF
 document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
   const resumeText = document.getElementById('ats-resume-input').value.trim();
@@ -640,6 +690,31 @@ document.getElementById('contacts-upload').addEventListener('change', e => {
     await loadLeads();
   };
   reader.readAsText(file);
+});
+
+// Upload Old Resume PDF for ATS Tailor
+document.getElementById('ats-pdf-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('ats-pdf-status');
+  statusEl.textContent = 'Reading PDF...';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/extract-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.text) {
+      document.getElementById('ats-resume-input').value = data.text;
+      statusEl.textContent = `Loaded: ${file.name}`;
+    } else {
+      statusEl.textContent = data.error || 'Could not extract text from PDF.';
+    }
+  };
+  reader.readAsDataURL(file);
 });
 
 // ATS Resume Tailor & Instant PDF
@@ -819,6 +894,31 @@ document.getElementById('contacts-upload').addEventListener('change', e => {
     await loadLeads();
   };
   reader.readAsText(file);
+});
+
+// Upload Old Resume PDF for ATS Tailor
+document.getElementById('ats-pdf-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('ats-pdf-status');
+  statusEl.textContent = 'Reading PDF...';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/extract-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.text) {
+      document.getElementById('ats-resume-input').value = data.text;
+      statusEl.textContent = `Loaded: ${file.name}`;
+    } else {
+      statusEl.textContent = data.error || 'Could not extract text from PDF.';
+    }
+  };
+  reader.readAsDataURL(file);
 });
 
 // ATS Resume Tailor & Instant PDF
@@ -1022,6 +1122,31 @@ document.getElementById('contacts-upload').addEventListener('change', e => {
     await loadLeads();
   };
   reader.readAsText(file);
+});
+
+// Upload Old Resume PDF for ATS Tailor
+document.getElementById('ats-pdf-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('ats-pdf-status');
+  statusEl.textContent = 'Reading PDF...';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/extract-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.text) {
+      document.getElementById('ats-resume-input').value = data.text;
+      statusEl.textContent = `Loaded: ${file.name}`;
+    } else {
+      statusEl.textContent = data.error || 'Could not extract text from PDF.';
+    }
+  };
+  reader.readAsDataURL(file);
 });
 
 // ATS Resume Tailor & Instant PDF
@@ -1389,6 +1514,31 @@ document.getElementById('contacts-upload').addEventListener('change', e => {
     await loadLeads();
   };
   reader.readAsText(file);
+});
+
+// Upload Old Resume PDF for ATS Tailor
+document.getElementById('ats-pdf-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const statusEl = document.getElementById('ats-pdf-status');
+  statusEl.textContent = 'Reading PDF...';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/extract-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.text) {
+      document.getElementById('ats-resume-input').value = data.text;
+      statusEl.textContent = `Loaded: ${file.name}`;
+    } else {
+      statusEl.textContent = data.error || 'Could not extract text from PDF.';
+    }
+  };
+  reader.readAsDataURL(file);
 });
 
 // ATS Resume Tailor & Instant PDF

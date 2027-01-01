@@ -4,6 +4,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const pdfParse = require('pdf-parse');
 
 const db = require('./services/db');
 const ai = require('./services/ai');
@@ -434,6 +435,18 @@ app.post('/api/match-jobs', async (req, res) => {
     jobs = await ai.matchJobs({ resumeText, role, location, apiKey: cfg.geminiApiKey });
   }
   res.json({ jobs });
+});
+
+app.post('/api/extract-pdf', async (req, res) => {
+  const { dataBase64 } = req.body || {};
+  if (!dataBase64) return res.status(400).json({ error: 'dataBase64 is required' });
+  try {
+    const buffer = Buffer.from(dataBase64, 'base64');
+    const parsed = await pdfParse(buffer);
+    res.json({ text: (parsed.text || '').trim() });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to read PDF: ' + err.message });
+  }
 });
 
 app.post('/api/tailor-resume', async (req, res) => {
