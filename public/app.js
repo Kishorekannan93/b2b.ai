@@ -1,0 +1,989 @@
+let leads = [];
+let selectedIds = new Set();
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+  });
+});
+
+async function loadLeads() {
+  const res = await fetch('/api/leads');
+  const data = await res.json();
+  leads = data.leads || [];
+  renderLeads();
+  renderTracking();
+}
+
+function renderLeads() {
+  const container = document.getElementById('leads-list');
+  const pendingCount = leads.filter(l => l.status === 'pending').length;
+  document.getElementById('badge-pending').textContent = pendingCount;
+
+  if (leads.length === 0) {
+    container.innerHTML = '<div class="card"><p class="muted">No leads yet. Go to "Discover & Draft" to find companies.</p></div>';
+    return;
+  }
+
+  container.innerHTML = leads.map(lead => `
+    <div class="lead-card">
+      <div class="lead-header">
+        <div class="lead-title">
+          <input type="checkbox" class="lead-check" data-id="${lead.id}" ${selectedIds.has(lead.id) ? 'checked' : ''} />
+          <div>
+            <strong>${escapeHtml(lead.companyName)}</strong>
+            <div class="lead-meta">
+              Email: <strong>${lead.email ? escapeHtml(lead.email) : '<span style="color:var(--danger)">Not found — click Edit to add</span>'}</strong>
+              | Phone: <strong>${lead.phone ? escapeHtml(lead.phone) : 'N/A'}</strong>
+              | <a href="${escapeHtml(lead.website)}" target="_blank" style="color:var(--primary)">Website</a>
+              | ${escapeHtml(lead.industry)} (${escapeHtml(lead.location)})
+            </div>
+          </div>
+        </div>
+        <span class="pill ${lead.status}">${lead.status}</span>
+      </div>
+      <div class="lead-preview"><strong>Subject:</strong> ${escapeHtml(lead.subject)}\n\n${escapeHtml(lead.body)}</div>
+      <div class="lead-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openEditModal('${lead.id}')">Edit Email / Content</button>
+        <button class="btn btn-outline btn-sm" onclick="openIntelModal('${lead.id}')">History / 10 Details</button>
+        <button class="btn btn-outline btn-sm" onclick="regenerateLead('${lead.id}')">Regenerate AI</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteLead('${lead.id}')">Delete</button>
+      </div>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('.lead-check').forEach(cb => {
+    cb.addEventListener('change', e => {
+      if (e.target.checked) selectedIds.add(e.target.dataset.id);
+      else selectedIds.delete(e.target.dataset.id);
+      updateSelectedCount();
+    });
+  });
+  updateSelectedCount();
+}
+
+function updateSelectedCount() {
+  document.getElementById('selected-count').textContent = `${selectedIds.size} selected`;
+}
+
+document.getElementById('select-all-leads').addEventListener('change', e => {
+  if (e.target.checked) {
+    leads.filter(l => l.status === 'pending').forEach(l => selectedIds.add(l.id));
+  } else {
+    selectedIds.clear();
+  }
+  renderLeads();
+});
+
+function renderTracking() {
+  document.getElementById('stat-total').textContent = leads.length;
+  document.getElementById('stat-sent').textContent = leads.filter(l => l.status === 'sent').length;
+  document.getElementById('stat-pending').textContent = leads.filter(l => l.status === 'pending').length;
+  document.getElementById('stat-failed').textContent = leads.filter(l => l.status === 'failed').length;
+
+  const tbody = document.getElementById('tracking-tbody');
+  tbody.innerHTML = leads.map(l => `
+    <tr>
+      <td>${escapeHtml(l.companyName)}</td>
+      <td>${escapeHtml(l.email || '-')}</td>
+      <td>${escapeHtml(l.industry)} / ${escapeHtml(l.location)}</td>
+      <td><span class="pill ${l.status}">${l.status}</span>${l.error ? `<div style="font-size:0.75rem;color:var(--danger)">${escapeHtml(l.error)}</div>` : ''}</td>
+      <td>${l.sentAt ? new Date(l.sentAt).toLocaleString() : '-'}</td>
+    </tr>
+  `).join('');
+}
+
+// Suggest Industries
+document.getElementById('btn-suggest-industries').addEventListener('click', async () => {
+  const productScope = document.getElementById('productScope').value.trim();
+  if (!productScope) return alert('Please enter your product scope first.');
+  const box = document.getElementById('industry-suggestions');
+  box.innerHTML = '<span class="muted">Thinking...</span>';
+
+  const res = await fetch('/api/suggest-industries', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ productScope })
+  });
+  const data = await res.json();
+  box.innerHTML = (data.suggestions || []).map(s =>
+    `<button class="chip" onclick="selectIndustry('${escapeHtml(s.keyword || s.industry)}')">${escapeHtml(s.industry)}</button>`
+  ).join('');
+});
+
+window.selectIndustry = function(val) {
+  document.getElementById('industry').value = val;
+};
+
+// Custom Template Toggle
+document.getElementById('use-custom-template').addEventListener('change', e => {
+  document.getElementById('custom-template-box').classList.toggle('hidden', !e.target.checked);
+});
+
+// Discover Leads
+document.getElementById('btn-discover').addEventListener('click', async () => {
+  const productScope = document.getElementById('productScope').value.trim();
+  const industry = document.getElementById('industry').value.trim();
+  const location = document.getElementById('location').value.trim();
+  const maxResults = document.getElementById('maxResults').value;
+  const useCustomTemplate = document.getElementById('use-custom-template').checked;
+  const templateBody = document.getElementById('tpl-body').value.trim();
+
+  if (!industry || !location || (!useCustomTemplate && !productScope)) {
+    return alert('Please fill in Target Industry, Location, and Product Scope (or Custom Template).');
+  }
+
+  const statusEl = document.getElementById('discover-status');
+  statusEl.textContent = 'Searching new companies & scraping emails/phones... Please wait.';
+
+  try {
+    const res = await fetch('/api/discover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        productScope,
+        industry,
+        location,
+        maxResults,
+        useCustomTemplate,
+        templateBody
+      })
+    });
+    const data = await res.json();
+    const foundCount = data.added?.length || 0;
+    statusEl.textContent = foundCount < Number(maxResults)
+      ? `Completed! Found ${foundCount} new unique companies (requested ${maxResults}). Check "Review & Send" tab.`
+      : `Done! Found ${foundCount} new companies. Check "Review & Send" tab.`;
+    await loadLeads();
+
+// Company Intel / History Modal
+window.openIntelModal = async function(id) {
+  document.getElementById('intel-title').textContent = 'Company History & 10 Key Details';
+  document.getElementById('intel-body').textContent = 'Fetching company history, founded year & AmbitionBox-style reviews...';
+  document.getElementById('intel-modal').classList.remove('hidden');
+
+  const res = await fetch(`/api/leads/${id}/intel`);
+  const data = await res.json();
+  document.getElementById('intel-title').textContent = `${data.companyName || 'Company'} — 10 Key Details`;
+  document.getElementById('intel-body').textContent = data.intel || 'No details found.';
+};
+
+document.getElementById('btn-close-intel').addEventListener('click', () => {
+  document.getElementById('intel-modal').classList.add('hidden');
+});
+
+// Show Selected Phone Numbers
+document.getElementById('btn-show-phones').addEventListener('click', () => {
+  const targetLeads = selectedIds.size > 0 ? leads.filter(l => selectedIds.has(l.id)) : leads;
+  const lines = targetLeads.map(l => `${l.companyName}: ${l.phone || 'Not found on website'}`);
+  document.getElementById('phones-body').textContent = lines.length ? lines.join('\n') : 'No leads available.';
+  document.getElementById('phones-modal').classList.remove('hidden');
+});
+
+document.getElementById('btn-close-phones').addEventListener('click', () => {
+  document.getElementById('phones-modal').classList.add('hidden');
+});
+
+// Resume Upload & Status
+async function loadResumeStatus() {
+  const res = await fetch('/api/resume');
+  const data = await res.json();
+  document.getElementById('resume-status').textContent = data.hasResume
+    ? `Attached: ${data.filename}`
+    : 'No resume attached';
+}
+loadResumeStatus();
+
+document.getElementById('resume-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/upload-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('resume-status').textContent = `Attached: ${data.filename}`;
+      alert(`Resume "${data.filename}" attached! It will be sent with your emails.`);
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// Job Matcher (Last 15 Days, No Duplicates)
+const seenJobUrls = [];
+document.getElementById('btn-match-jobs').addEventListener('click', async () => {
+  const resumeText = document.getElementById('job-resume').value.trim();
+  const role = document.getElementById('job-role').value.trim();
+  const location = document.getElementById('job-location').value.trim();
+  if (!resumeText || !role || !location) return alert('Fill in Resume, Target Role, and Location.');
+
+  const box = document.getElementById('jobs-results');
+  box.innerHTML = '<div class="card"><p class="muted">Finding matching jobs from last 15 days...</p></div>';
+
+  const res = await fetch('/api/match-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeText, role, location, excludeUrls: seenJobUrls })
+  });
+  const data = await res.json();
+  const jobs = data.jobs || [];
+  jobs.forEach(j => { if (j.applyUrl) seenJobUrls.push(j.applyUrl); });
+  box.innerHTML = jobs.length === 0
+    ? '<div class="card"><p class="muted">No more new jobs found in the last 15 days.</p></div>'
+    : jobs.map(j => `
+    <div class="lead-card">
+      <div class="lead-header">
+        <div>
+          <strong>${escapeHtml(j.title)}</strong>
+          <div class="lead-meta">${escapeHtml(j.company)}</div>
+        </div>
+        <a href="${escapeHtml(j.applyUrl)}" target="_blank" class="btn btn-primary btn-sm">View / Apply</a>
+      </div>
+      <p style="font-size:0.9rem;">${escapeHtml(j.matchReason)}</p>
+    </div>
+  `).join('');
+});
+  } catch (err) {
+    statusEl.textContent = 'Error discovering leads: ' + err.message;
+  }
+});
+
+// Edit Modal
+window.openEditModal = function(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead) return;
+  document.getElementById('edit-lead-id').value = lead.id;
+  document.getElementById('edit-company').value = lead.companyName;
+  document.getElementById('edit-email').value = lead.email || '';
+  document.getElementById('edit-subject').value = lead.subject;
+  document.getElementById('edit-body').value = lead.body;
+  document.getElementById('edit-modal').classList.remove('hidden');
+};
+
+document.getElementById('btn-close-edit').addEventListener('click', () => {
+  document.getElementById('edit-modal').classList.add('hidden');
+});
+
+document.getElementById('btn-save-edit').addEventListener('click', async () => {
+  const id = document.getElementById('edit-lead-id').value;
+  await fetch(`/api/leads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      companyName: document.getElementById('edit-company').value,
+      email: document.getElementById('edit-email').value,
+      subject: document.getElementById('edit-subject').value,
+      body: document.getElementById('edit-body').value
+    })
+  });
+  document.getElementById('edit-modal').classList.add('hidden');
+  await loadLeads();
+
+// Company Intel / History Modal
+window.openIntelModal = async function(id) {
+  document.getElementById('intel-title').textContent = 'Company History & 10 Key Details';
+  document.getElementById('intel-body').textContent = 'Fetching company history, founded year & AmbitionBox-style reviews...';
+  document.getElementById('intel-modal').classList.remove('hidden');
+
+  const res = await fetch(`/api/leads/${id}/intel`);
+  const data = await res.json();
+  document.getElementById('intel-title').textContent = `${data.companyName || 'Company'} — 10 Key Details`;
+  document.getElementById('intel-body').textContent = data.intel || 'No details found.';
+};
+
+document.getElementById('btn-close-intel').addEventListener('click', () => {
+  document.getElementById('intel-modal').classList.add('hidden');
+});
+
+// Show Selected Phone Numbers
+document.getElementById('btn-show-phones').addEventListener('click', () => {
+  const targetLeads = selectedIds.size > 0 ? leads.filter(l => selectedIds.has(l.id)) : leads;
+  const lines = targetLeads.map(l => `${l.companyName}: ${l.phone || 'Not found on website'}`);
+  document.getElementById('phones-body').textContent = lines.length ? lines.join('\n') : 'No leads available.';
+  document.getElementById('phones-modal').classList.remove('hidden');
+});
+
+document.getElementById('btn-close-phones').addEventListener('click', () => {
+  document.getElementById('phones-modal').classList.add('hidden');
+});
+
+// Resume Upload & Status
+async function loadResumeStatus() {
+  const res = await fetch('/api/resume');
+  const data = await res.json();
+  document.getElementById('resume-status').textContent = data.hasResume
+    ? `Attached: ${data.filename}`
+    : 'No resume attached';
+}
+loadResumeStatus();
+
+document.getElementById('resume-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/upload-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('resume-status').textContent = `Attached: ${data.filename}`;
+      alert(`Resume "${data.filename}" attached! It will be sent with your emails.`);
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// Job Matcher (Last 15 Days, No Duplicates)
+const seenJobUrls = [];
+document.getElementById('btn-match-jobs').addEventListener('click', async () => {
+  const resumeText = document.getElementById('job-resume').value.trim();
+  const role = document.getElementById('job-role').value.trim();
+  const location = document.getElementById('job-location').value.trim();
+  if (!resumeText || !role || !location) return alert('Fill in Resume, Target Role, and Location.');
+
+  const box = document.getElementById('jobs-results');
+  box.innerHTML = '<div class="card"><p class="muted">Finding matching jobs from last 15 days...</p></div>';
+
+  const res = await fetch('/api/match-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeText, role, location, excludeUrls: seenJobUrls })
+  });
+  const data = await res.json();
+  const jobs = data.jobs || [];
+  jobs.forEach(j => { if (j.applyUrl) seenJobUrls.push(j.applyUrl); });
+  box.innerHTML = jobs.length === 0
+    ? '<div class="card"><p class="muted">No more new jobs found in the last 15 days.</p></div>'
+    : jobs.map(j => `
+    <div class="lead-card">
+      <div class="lead-header">
+        <div>
+          <strong>${escapeHtml(j.title)}</strong>
+          <div class="lead-meta">${escapeHtml(j.company)}</div>
+        </div>
+        <a href="${escapeHtml(j.applyUrl)}" target="_blank" class="btn btn-primary btn-sm">View / Apply</a>
+      </div>
+      <p style="font-size:0.9rem;">${escapeHtml(j.matchReason)}</p>
+    </div>
+  `).join('');
+});
+});
+
+window.regenerateLead = async function(id) {
+  await fetch(`/api/leads/${id}/regenerate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  await loadLeads();
+
+// Company Intel / History Modal
+window.openIntelModal = async function(id) {
+  document.getElementById('intel-title').textContent = 'Company History & 10 Key Details';
+  document.getElementById('intel-body').textContent = 'Fetching company history, founded year & AmbitionBox-style reviews...';
+  document.getElementById('intel-modal').classList.remove('hidden');
+
+  const res = await fetch(`/api/leads/${id}/intel`);
+  const data = await res.json();
+  document.getElementById('intel-title').textContent = `${data.companyName || 'Company'} — 10 Key Details`;
+  document.getElementById('intel-body').textContent = data.intel || 'No details found.';
+};
+
+document.getElementById('btn-close-intel').addEventListener('click', () => {
+  document.getElementById('intel-modal').classList.add('hidden');
+});
+
+// Show Selected Phone Numbers
+document.getElementById('btn-show-phones').addEventListener('click', () => {
+  const targetLeads = selectedIds.size > 0 ? leads.filter(l => selectedIds.has(l.id)) : leads;
+  const lines = targetLeads.map(l => `${l.companyName}: ${l.phone || 'Not found on website'}`);
+  document.getElementById('phones-body').textContent = lines.length ? lines.join('\n') : 'No leads available.';
+  document.getElementById('phones-modal').classList.remove('hidden');
+});
+
+document.getElementById('btn-close-phones').addEventListener('click', () => {
+  document.getElementById('phones-modal').classList.add('hidden');
+});
+
+// Resume Upload & Status
+async function loadResumeStatus() {
+  const res = await fetch('/api/resume');
+  const data = await res.json();
+  document.getElementById('resume-status').textContent = data.hasResume
+    ? `Attached: ${data.filename}`
+    : 'No resume attached';
+}
+loadResumeStatus();
+
+document.getElementById('resume-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/upload-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('resume-status').textContent = `Attached: ${data.filename}`;
+      alert(`Resume "${data.filename}" attached! It will be sent with your emails.`);
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// Job Matcher (Last 15 Days, No Duplicates)
+const seenJobUrls = [];
+document.getElementById('btn-match-jobs').addEventListener('click', async () => {
+  const resumeText = document.getElementById('job-resume').value.trim();
+  const role = document.getElementById('job-role').value.trim();
+  const location = document.getElementById('job-location').value.trim();
+  if (!resumeText || !role || !location) return alert('Fill in Resume, Target Role, and Location.');
+
+  const box = document.getElementById('jobs-results');
+  box.innerHTML = '<div class="card"><p class="muted">Finding matching jobs from last 15 days...</p></div>';
+
+  const res = await fetch('/api/match-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeText, role, location, excludeUrls: seenJobUrls })
+  });
+  const data = await res.json();
+  const jobs = data.jobs || [];
+  jobs.forEach(j => { if (j.applyUrl) seenJobUrls.push(j.applyUrl); });
+  box.innerHTML = jobs.length === 0
+    ? '<div class="card"><p class="muted">No more new jobs found in the last 15 days.</p></div>'
+    : jobs.map(j => `
+    <div class="lead-card">
+      <div class="lead-header">
+        <div>
+          <strong>${escapeHtml(j.title)}</strong>
+          <div class="lead-meta">${escapeHtml(j.company)}</div>
+        </div>
+        <a href="${escapeHtml(j.applyUrl)}" target="_blank" class="btn btn-primary btn-sm">View / Apply</a>
+      </div>
+      <p style="font-size:0.9rem;">${escapeHtml(j.matchReason)}</p>
+    </div>
+  `).join('');
+});
+};
+
+window.deleteLead = async function(id) {
+  await fetch(`/api/leads/${id}`, { method: 'DELETE' });
+  selectedIds.delete(id);
+  await loadLeads();
+
+// Company Intel / History Modal
+window.openIntelModal = async function(id) {
+  document.getElementById('intel-title').textContent = 'Company History & 10 Key Details';
+  document.getElementById('intel-body').textContent = 'Fetching company history, founded year & AmbitionBox-style reviews...';
+  document.getElementById('intel-modal').classList.remove('hidden');
+
+  const res = await fetch(`/api/leads/${id}/intel`);
+  const data = await res.json();
+  document.getElementById('intel-title').textContent = `${data.companyName || 'Company'} — 10 Key Details`;
+  document.getElementById('intel-body').textContent = data.intel || 'No details found.';
+};
+
+document.getElementById('btn-close-intel').addEventListener('click', () => {
+  document.getElementById('intel-modal').classList.add('hidden');
+});
+
+// Show Selected Phone Numbers
+document.getElementById('btn-show-phones').addEventListener('click', () => {
+  const targetLeads = selectedIds.size > 0 ? leads.filter(l => selectedIds.has(l.id)) : leads;
+  const lines = targetLeads.map(l => `${l.companyName}: ${l.phone || 'Not found on website'}`);
+  document.getElementById('phones-body').textContent = lines.length ? lines.join('\n') : 'No leads available.';
+  document.getElementById('phones-modal').classList.remove('hidden');
+});
+
+document.getElementById('btn-close-phones').addEventListener('click', () => {
+  document.getElementById('phones-modal').classList.add('hidden');
+});
+
+// Resume Upload & Status
+async function loadResumeStatus() {
+  const res = await fetch('/api/resume');
+  const data = await res.json();
+  document.getElementById('resume-status').textContent = data.hasResume
+    ? `Attached: ${data.filename}`
+    : 'No resume attached';
+}
+loadResumeStatus();
+
+document.getElementById('resume-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/upload-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('resume-status').textContent = `Attached: ${data.filename}`;
+      alert(`Resume "${data.filename}" attached! It will be sent with your emails.`);
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// Job Matcher (Last 15 Days, No Duplicates)
+const seenJobUrls = [];
+document.getElementById('btn-match-jobs').addEventListener('click', async () => {
+  const resumeText = document.getElementById('job-resume').value.trim();
+  const role = document.getElementById('job-role').value.trim();
+  const location = document.getElementById('job-location').value.trim();
+  if (!resumeText || !role || !location) return alert('Fill in Resume, Target Role, and Location.');
+
+  const box = document.getElementById('jobs-results');
+  box.innerHTML = '<div class="card"><p class="muted">Finding matching jobs from last 15 days...</p></div>';
+
+  const res = await fetch('/api/match-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeText, role, location, excludeUrls: seenJobUrls })
+  });
+  const data = await res.json();
+  const jobs = data.jobs || [];
+  jobs.forEach(j => { if (j.applyUrl) seenJobUrls.push(j.applyUrl); });
+  box.innerHTML = jobs.length === 0
+    ? '<div class="card"><p class="muted">No more new jobs found in the last 15 days.</p></div>'
+    : jobs.map(j => `
+    <div class="lead-card">
+      <div class="lead-header">
+        <div>
+          <strong>${escapeHtml(j.title)}</strong>
+          <div class="lead-meta">${escapeHtml(j.company)}</div>
+        </div>
+        <a href="${escapeHtml(j.applyUrl)}" target="_blank" class="btn btn-primary btn-sm">View / Apply</a>
+      </div>
+      <p style="font-size:0.9rem;">${escapeHtml(j.matchReason)}</p>
+    </div>
+  `).join('');
+});
+};
+
+// Bulk Delete
+document.getElementById('btn-bulk-delete').addEventListener('click', async () => {
+  if (selectedIds.size === 0) return alert('Select at least one lead to delete.');
+  if (!confirm(`Delete ${selectedIds.size} selected leads?`)) return;
+  await fetch('/api/leads/bulk-delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ leadIds: Array.from(selectedIds) })
+  });
+  selectedIds.clear();
+  await loadLeads();
+});
+
+// Bulk Send
+document.getElementById('btn-send-selected').addEventListener('click', async () => {
+  if (selectedIds.size === 0) return alert('Select at least one lead first.');
+  if (!confirm(`Send emails to ${selectedIds.size} selected companies?`)) return;
+
+  const res = await fetch('/api/send-bulk', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ leadIds: Array.from(selectedIds) })
+  });
+  const data = await res.json();
+  if (data.error) return alert(data.error);
+
+  selectedIds.clear();
+  await loadLeads();
+
+// Company Intel / History Modal
+window.openIntelModal = async function(id) {
+  document.getElementById('intel-title').textContent = 'Company History & 10 Key Details';
+  document.getElementById('intel-body').textContent = 'Fetching company history, founded year & AmbitionBox-style reviews...';
+  document.getElementById('intel-modal').classList.remove('hidden');
+
+  const res = await fetch(`/api/leads/${id}/intel`);
+  const data = await res.json();
+  document.getElementById('intel-title').textContent = `${data.companyName || 'Company'} — 10 Key Details`;
+  document.getElementById('intel-body').textContent = data.intel || 'No details found.';
+};
+
+document.getElementById('btn-close-intel').addEventListener('click', () => {
+  document.getElementById('intel-modal').classList.add('hidden');
+});
+
+// Show Selected Phone Numbers
+document.getElementById('btn-show-phones').addEventListener('click', () => {
+  const targetLeads = selectedIds.size > 0 ? leads.filter(l => selectedIds.has(l.id)) : leads;
+  const lines = targetLeads.map(l => `${l.companyName}: ${l.phone || 'Not found on website'}`);
+  document.getElementById('phones-body').textContent = lines.length ? lines.join('\n') : 'No leads available.';
+  document.getElementById('phones-modal').classList.remove('hidden');
+});
+
+document.getElementById('btn-close-phones').addEventListener('click', () => {
+  document.getElementById('phones-modal').classList.add('hidden');
+});
+
+// Resume Upload & Status
+async function loadResumeStatus() {
+  const res = await fetch('/api/resume');
+  const data = await res.json();
+  document.getElementById('resume-status').textContent = data.hasResume
+    ? `Attached: ${data.filename}`
+    : 'No resume attached';
+}
+loadResumeStatus();
+
+document.getElementById('resume-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/upload-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('resume-status').textContent = `Attached: ${data.filename}`;
+      alert(`Resume "${data.filename}" attached! It will be sent with your emails.`);
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// Job Matcher (Last 15 Days, No Duplicates)
+const seenJobUrls = [];
+document.getElementById('btn-match-jobs').addEventListener('click', async () => {
+  const resumeText = document.getElementById('job-resume').value.trim();
+  const role = document.getElementById('job-role').value.trim();
+  const location = document.getElementById('job-location').value.trim();
+  if (!resumeText || !role || !location) return alert('Fill in Resume, Target Role, and Location.');
+
+  const box = document.getElementById('jobs-results');
+  box.innerHTML = '<div class="card"><p class="muted">Finding matching jobs from last 15 days...</p></div>';
+
+  const res = await fetch('/api/match-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeText, role, location, excludeUrls: seenJobUrls })
+  });
+  const data = await res.json();
+  const jobs = data.jobs || [];
+  jobs.forEach(j => { if (j.applyUrl) seenJobUrls.push(j.applyUrl); });
+  box.innerHTML = jobs.length === 0
+    ? '<div class="card"><p class="muted">No more new jobs found in the last 15 days.</p></div>'
+    : jobs.map(j => `
+    <div class="lead-card">
+      <div class="lead-header">
+        <div>
+          <strong>${escapeHtml(j.title)}</strong>
+          <div class="lead-meta">${escapeHtml(j.company)}</div>
+        </div>
+        <a href="${escapeHtml(j.applyUrl)}" target="_blank" class="btn btn-primary btn-sm">View / Apply</a>
+      </div>
+      <p style="font-size:0.9rem;">${escapeHtml(j.matchReason)}</p>
+    </div>
+  `).join('');
+});
+  alert('Bulk send completed! Check the Tracking tab for status.');
+});
+
+// Chat Support
+document.getElementById('btn-send-chat').addEventListener('click', sendChat);
+document.getElementById('chat-input').addEventListener('keypress', e => {
+  if (e.key === 'Enter') sendChat();
+});
+
+let chatHistory = [];
+
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const message = input.value.trim();
+  if (!message) return;
+  input.value = '';
+
+  const box = document.getElementById('chat-messages');
+  box.innerHTML += `<div class="msg user">${escapeHtml(message)}</div>`;
+  chatHistory.push(`User: ${message}`);
+  const typingId = 'typing-' + Date.now();
+  box.innerHTML += `<div id="${typingId}" class="msg bot">Thinking...</div>`;
+  box.scrollTop = box.scrollHeight;
+
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message,
+      history: chatHistory,
+      context: {
+        productScope: document.getElementById('productScope').value,
+        industry: document.getElementById('industry').value,
+        location: document.getElementById('location').value,
+        totalLeads: leads.length,
+        sentLeads: leads.filter(l => l.status === 'sent').length
+      }
+    })
+  });
+  const data = await res.json();
+  chatHistory.push(`AI: ${data.reply}`);
+  const typingEl = document.getElementById(typingId);
+  if (typingEl) typingEl.textContent = data.reply;
+  box.scrollTop = box.scrollHeight;
+}
+
+// Settings Modal
+document.getElementById('btn-open-settings').addEventListener('click', async () => {
+  const res = await fetch('/api/settings');
+  const cfg = await res.json();
+  document.getElementById('set-gemini').value = cfg.geminiApiKey || '';
+  document.getElementById('set-serper').value = cfg.serperApiKey || '';
+  document.getElementById('set-smtp-host').value = cfg.smtpHost || 'smtp.gmail.com';
+  document.getElementById('set-smtp-port').value = cfg.smtpPort || '587';
+  document.getElementById('set-smtp-user').value = cfg.smtpUser || '';
+  document.getElementById('set-smtp-pass').value = cfg.smtpPass || '';
+  document.getElementById('set-sender-name').value = cfg.senderName || '';
+  document.getElementById('set-sender-company').value = cfg.senderCompany || '';
+  document.getElementById('settings-modal').classList.remove('hidden');
+});
+
+document.getElementById('btn-close-settings').addEventListener('click', () => {
+  document.getElementById('settings-modal').classList.add('hidden');
+});
+
+document.getElementById('btn-save-settings').addEventListener('click', async () => {
+  await fetch('/api/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      geminiApiKey: document.getElementById('set-gemini').value,
+      serperApiKey: document.getElementById('set-serper').value,
+      smtpHost: document.getElementById('set-smtp-host').value,
+      smtpPort: document.getElementById('set-smtp-port').value,
+      smtpUser: document.getElementById('set-smtp-user').value,
+      smtpPass: document.getElementById('set-smtp-pass').value,
+      senderName: document.getElementById('set-sender-name').value,
+      senderCompany: document.getElementById('set-sender-company').value
+    })
+  });
+  document.getElementById('settings-modal').classList.add('hidden');
+  alert('Settings saved!');
+});
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// AI Voice Call Simulator (100% Free Browser Web Speech + Gemini)
+let recognition = null;
+let callActive = false;
+let callHistory = [];
+
+function speakText(text, gender) {
+  return new Promise(resolve => {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find(v =>
+      gender === 'male'
+        ? /male|david|mark|daniel|george/i.test(v.name)
+        : /female|zira|samantha|victoria|karen|hazel/i.test(v.name)
+    );
+    if (preferred) utter.voice = preferred;
+    utter.rate = 1.0;
+    utter.onend = resolve;
+    utter.onerror = resolve;
+    window.speechSynthesis.speak(utter);
+  });
+}
+
+document.getElementById('btn-start-call').addEventListener('click', async () => {
+  const shopName = document.getElementById('voice-shop').value.trim() || 'Our Shop';
+  const offerText = document.getElementById('voice-offer').value.trim() || 'Special weekly offers';
+  const gender = document.getElementById('voice-gender').value;
+  const numbers = document.getElementById('voice-numbers').value.trim().split('\n').filter(Boolean);
+
+  callActive = true;
+  callHistory = [];
+  document.getElementById('btn-start-call').disabled = true;
+  document.getElementById('btn-end-call').disabled = false;
+  document.getElementById('voice-status').textContent = `Calling ${numbers[0] || 'Customer'}...`;
+
+  const transcript = document.getElementById('voice-transcript');
+  transcript.innerHTML = '';
+
+  const greeting = `Hello! I am calling from ${shopName}. We have a special offer this week: ${offerText}. Would you like to hear more details?`;
+  transcript.innerHTML += `<div class="msg bot">AI: ${escapeHtml(greeting)}</div>`;
+  callHistory.push(`AI: ${greeting}`);
+  await speakText(greeting, gender);
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    document.getElementById('voice-status').textContent = 'SpeechRecognition not supported in this browser. Use Chrome or Edge.';
+    return;
+  }
+
+  recognition = new SpeechRec();
+  recognition.lang = 'en-IN';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onresult = async e => {
+    if (!callActive) return;
+    const userText = e.results[0][0].transcript;
+    transcript.innerHTML += `<div class="msg user">Customer: ${escapeHtml(userText)}</div>`;
+    transcript.scrollTop = transcript.scrollHeight;
+    callHistory.push(`Customer: ${userText}`);
+
+    document.getElementById('voice-status').textContent = 'AI thinking...';
+    const res = await fetch('/api/voice-reply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ customerSpeech: userText, shopName, offerText, history: callHistory })
+    });
+    const data = await res.json();
+    transcript.innerHTML += `<div class="msg bot">AI: ${escapeHtml(data.reply)}</div>`;
+    transcript.scrollTop = transcript.scrollHeight;
+    callHistory.push(`AI: ${data.reply}`);
+
+    document.getElementById('voice-status').textContent = 'AI speaking...';
+    await speakText(data.reply, gender);
+    if (callActive) {
+      document.getElementById('voice-status').textContent = 'Listening to customer...';
+      try { recognition.start(); } catch {}
+    }
+  };
+
+  recognition.onerror = () => {
+    if (callActive) {
+      try { recognition.start(); } catch {}
+    }
+  };
+
+  if (callActive) {
+    document.getElementById('voice-status').textContent = 'Listening to customer...';
+    try { recognition.start(); } catch {}
+  }
+});
+
+document.getElementById('btn-end-call').addEventListener('click', () => {
+  callActive = false;
+  if (recognition) { try { recognition.stop(); } catch {} }
+  window.speechSynthesis.cancel();
+  document.getElementById('btn-start-call').disabled = false;
+  document.getElementById('btn-end-call').disabled = true;
+  document.getElementById('voice-status').textContent = 'Call ended.';
+});
+
+loadLeads();
+
+// Company Intel / History Modal
+window.openIntelModal = async function(id) {
+  document.getElementById('intel-title').textContent = 'Company History & 10 Key Details';
+  document.getElementById('intel-body').textContent = 'Fetching company history, founded year & AmbitionBox-style reviews...';
+  document.getElementById('intel-modal').classList.remove('hidden');
+
+  const res = await fetch(`/api/leads/${id}/intel`);
+  const data = await res.json();
+  document.getElementById('intel-title').textContent = `${data.companyName || 'Company'} — 10 Key Details`;
+  document.getElementById('intel-body').textContent = data.intel || 'No details found.';
+};
+
+document.getElementById('btn-close-intel').addEventListener('click', () => {
+  document.getElementById('intel-modal').classList.add('hidden');
+});
+
+// Show Selected Phone Numbers
+document.getElementById('btn-show-phones').addEventListener('click', () => {
+  const targetLeads = selectedIds.size > 0 ? leads.filter(l => selectedIds.has(l.id)) : leads;
+  const lines = targetLeads.map(l => `${l.companyName}: ${l.phone || 'Not found on website'}`);
+  document.getElementById('phones-body').textContent = lines.length ? lines.join('\n') : 'No leads available.';
+  document.getElementById('phones-modal').classList.remove('hidden');
+});
+
+document.getElementById('btn-close-phones').addEventListener('click', () => {
+  document.getElementById('phones-modal').classList.add('hidden');
+});
+
+// Resume Upload & Status
+async function loadResumeStatus() {
+  const res = await fetch('/api/resume');
+  const data = await res.json();
+  document.getElementById('resume-status').textContent = data.hasResume
+    ? `Attached: ${data.filename}`
+    : 'No resume attached';
+}
+loadResumeStatus();
+
+document.getElementById('resume-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const res = await fetch('/api/upload-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: file.name, dataBase64: base64 })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('resume-status').textContent = `Attached: ${data.filename}`;
+      alert(`Resume "${data.filename}" attached! It will be sent with your emails.`);
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+// Job Matcher (Last 15 Days, No Duplicates)
+const seenJobUrls = [];
+document.getElementById('btn-match-jobs').addEventListener('click', async () => {
+  const resumeText = document.getElementById('job-resume').value.trim();
+  const role = document.getElementById('job-role').value.trim();
+  const location = document.getElementById('job-location').value.trim();
+  if (!resumeText || !role || !location) return alert('Fill in Resume, Target Role, and Location.');
+
+  const box = document.getElementById('jobs-results');
+  box.innerHTML = '<div class="card"><p class="muted">Finding matching jobs from last 15 days...</p></div>';
+
+  const res = await fetch('/api/match-jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ resumeText, role, location, excludeUrls: seenJobUrls })
+  });
+  const data = await res.json();
+  const jobs = data.jobs || [];
+  jobs.forEach(j => { if (j.applyUrl) seenJobUrls.push(j.applyUrl); });
+  box.innerHTML = jobs.length === 0
+    ? '<div class="card"><p class="muted">No more new jobs found in the last 15 days.</p></div>'
+    : jobs.map(j => `
+    <div class="lead-card">
+      <div class="lead-header">
+        <div>
+          <strong>${escapeHtml(j.title)}</strong>
+          <div class="lead-meta">${escapeHtml(j.company)}</div>
+        </div>
+        <a href="${escapeHtml(j.applyUrl)}" target="_blank" class="btn btn-primary btn-sm">View / Apply</a>
+      </div>
+      <p style="font-size:0.9rem;">${escapeHtml(j.matchReason)}</p>
+    </div>
+  `).join('');
+});

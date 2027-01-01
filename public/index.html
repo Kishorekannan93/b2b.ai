@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>B2B.AI — Lead Discovery & Outreach Automation</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">B2B.AI</span>
+      <span class="tagline">Free AI Lead Scraper &amp; Outreach</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="discover">Discover &amp; Draft</button>
+      <button class="tab-btn" data-tab="outreach">Review &amp; Send <span id="badge-pending" class="badge">0</span></button>
+      <button class="tab-btn" data-tab="tracking">Tracking</button>
+      <button class="tab-btn" data-tab="jobs">Job Matcher</button>
+      <button class="tab-btn" data-tab="voice">AI Voice Call</button>
+      <button class="tab-btn" data-tab="chat">AI Chat Support</button>
+    </nav>
+    <button id="btn-open-settings" class="btn btn-outline">Settings</button>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: DISCOVER -->
+    <section id="tab-discover" class="tab-panel active">
+      <div class="card">
+        <h2>1. Describe Your Product / Project / Job Role</h2>
+        <p class="muted">Enter your product/service OR the job role you are applying for. AI will suggest matching target industries.</p>
+        <div class="form-group">
+          <label for="productScope">Product / Project / Job Role</label>
+          <textarea id="productScope" rows="3" placeholder="e.g., Java Full Stack Developer (or) HRM software with attendance &amp; payroll automation"></textarea>
+        </div>
+        <div class="row-actions">
+          <button id="btn-suggest-industries" class="btn btn-secondary">Suggest Target Industries (AI)</button>
+        </div>
+        <div id="industry-suggestions" class="chips-container"></div>
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+          <label class="checkbox-label">
+            <input type="checkbox" id="use-custom-template" />
+            Use My Custom Email Template (Auto Find &amp; Replace Company Name)
+          </label>
+          <div id="custom-template-box" class="hidden" style="margin-top:12px;">
+            <div class="form-group">
+              <label for="tpl-body">Paste Your Email Template (Subject &amp; Company Name will be auto-filled)</label>
+              <textarea id="tpl-body" rows="5" placeholder="Paste your email template here..."></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Target Industry &amp; Location</h2>
+        <div class="grid-3">
+          <div class="form-group">
+            <label for="industry">Target Industry</label>
+            <input id="industry" type="text" placeholder="e.g., Textile" />
+          </div>
+          <div class="form-group">
+            <label for="location">Location</label>
+            <input id="location" type="text" placeholder="e.g., Dindigul" />
+          </div>
+          <div class="form-group">
+            <label for="maxResults">Max Companies (up to 50)</label>
+            <input id="maxResults" type="number" min="1" max="50" value="6" />
+          </div>
+        </div>
+        <button id="btn-discover" class="btn btn-primary">Discover Companies &amp; Draft Emails</button>
+        <span id="discover-status" class="status-text"></span>
+      </div>
+    </section>
+
+    <!-- TAB 2: REVIEW & SEND -->
+    <section id="tab-outreach" class="tab-panel">
+      <div class="toolbar">
+        <div class="toolbar-left" style="flex-wrap:wrap;">
+          <label class="checkbox-label">
+            <input type="checkbox" id="select-all-leads" /> Select All Pending
+          </label>
+          <span id="selected-count" class="muted" style="margin:0;">0 selected</span>
+          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+            Attach Resume (PDF/DOC)
+            <input type="file" id="resume-upload" accept=".pdf,.doc,.docx" style="display:none;" />
+          </label>
+          <span id="resume-status" class="muted" style="margin:0;font-size:0.8rem;">No resume attached</span>
+        </div>
+        <div class="toolbar-right" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-show-phones" class="btn btn-secondary">Show Selected Phone Numbers</button>
+          <button id="btn-bulk-delete" class="btn btn-danger">Delete Selected</button>
+          <button id="btn-send-selected" class="btn btn-primary">Send Selected Emails</button>
+        </div>
+      </div>
+      <div id="leads-list" class="leads-grid"></div>
+    </section>
+
+    <!-- TAB 3: TRACKING -->
+    <section id="tab-tracking" class="tab-panel">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-val" id="stat-total">0</div><div class="stat-lbl">Total Leads</div></div>
+        <div class="stat-card success"><div class="stat-val" id="stat-sent">0</div><div class="stat-lbl">Sent</div></div>
+        <div class="stat-card warn"><div class="stat-val" id="stat-pending">0</div><div class="stat-lbl">Pending</div></div>
+        <div class="stat-card danger"><div class="stat-val" id="stat-failed">0</div><div class="stat-lbl">Failed</div></div>
+      </div>
+      <div class="card">
+        <h2>Outreach History</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Email</th>
+                <th>Industry / Location</th>
+                <th>Status</th>
+                <th>Sent At</th>
+              </tr>
+            </thead>
+            <tbody id="tracking-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: JOB MATCHER -->
+    <section id="tab-jobs" class="tab-panel">
+      <div class="card">
+        <h2>AI Job Portal Matcher (Indeed / LinkedIn)</h2>
+        <p class="muted">Paste your resume summary &amp; experience to find matching job openings.</p>
+        <div class="form-group">
+          <label for="job-resume">Your Resume / Skills &amp; Experience</label>
+          <textarea id="job-resume" rows="3" placeholder="e.g., 2 years experience in Java, Spring Boot, React, Node.js, MySQL, REST APIs..."></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="job-role">Target Role</label>
+            <input id="job-role" type="text" placeholder="e.g., Java Full Stack Developer" />
+          </div>
+          <div class="form-group">
+            <label for="job-location">Location</label>
+            <input id="job-location" type="text" placeholder="e.g., Chennai" />
+          </div>
+        </div>
+        <button id="btn-match-jobs" class="btn btn-primary">Find Matching Jobs</button>
+      </div>
+      <div id="jobs-results" class="leads-grid"></div>
+    </section>
+
+    <!-- TAB 4: AI VOICE CALL SIMULATOR (100% FREE) -->
+    <section id="tab-voice" class="tab-panel">
+      <div class="card">
+        <h2>AI Two-Way Voice Call Simulator (100% Free)</h2>
+        <p class="muted">Configure your shop offer, choose Male/Female voice, add customer numbers, and test live two-way voice Q&amp;A in your browser.</p>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="voice-shop">Shop / Business Name</label>
+            <input id="voice-shop" type="text" placeholder="e.g., Sri Murugan Textiles" />
+          </div>
+          <div class="form-group">
+            <label for="voice-gender">AI Voice</label>
+            <select id="voice-gender" style="width:100%;padding:10px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);">
+              <option value="female">Female Voice</option>
+              <option value="male">Male Voice</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="voice-offer">This Week's Offer / Pitch</label>
+          <textarea id="voice-offer" rows="2" placeholder="e.g., Flat 30% discount on all silk sarees and cotton shirts this week only!"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="voice-numbers">Target Phone Numbers (one per line)</label>
+          <textarea id="voice-numbers" rows="2" placeholder="9876543210&#10;9123456789"></textarea>
+        </div>
+        <div class="lead-actions">
+          <button id="btn-start-call" class="btn btn-primary">Start Simulated AI Call</button>
+          <button id="btn-end-call" class="btn btn-danger" disabled>End Call</button>
+          <span id="voice-status" class="status-text"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Live Call Transcript</h2>
+        <div id="voice-transcript" class="chat-messages" style="height:260px;">
+          <div class="msg bot">Click "Start Simulated AI Call" and speak into your mic to test two-way conversation.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: AI CHAT SUPPORT -->
+    <section id="tab-chat" class="tab-panel">
+      <div class="card chat-card">
+        <h2>AI B2B Strategy &amp; Support Chat</h2>
+        <div id="chat-messages" class="chat-messages">
+          <div class="msg bot">Hello! Ask me how to position your product, which industries to target, or how to improve your B2B outreach.</div>
+        </div>
+        <div class="chat-input-row">
+          <input id="chat-input" type="text" placeholder="Ask anything about your B2B campaign..." />
+          <button id="btn-send-chat" class="btn btn-primary">Send</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- EDIT LEAD MODAL -->
+  <div id="edit-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Edit Email Before Sending</h3>
+      <input type="hidden" id="edit-lead-id" />
+      <div class="form-group">
+        <label for="edit-company">Company Name</label>
+        <input id="edit-company" type="text" />
+      </div>
+      <div class="form-group">
+        <label for="edit-email">Recipient Email ID (Manual Edit)</label>
+        <input id="edit-email" type="email" placeholder="contact@company.com" />
+      </div>
+      <div class="form-group">
+        <label for="edit-subject">Subject</label>
+        <input id="edit-subject" type="text" />
+      </div>
+      <div class="form-group">
+        <label for="edit-body">Email Body (Plain Text)</label>
+        <textarea id="edit-body" rows="8"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-close-edit" class="btn btn-outline">Cancel</button>
+        <button id="btn-save-edit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPANY INTEL / HISTORY MODAL -->
+  <div id="intel-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3 id="intel-title">Company History &amp; 10 Key Details</h3>
+      <div id="intel-body" class="lead-preview" style="max-height:55vh;overflow-y:auto;">Loading...</div>
+      <div class="modal-actions">
+        <button id="btn-close-intel" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHONE NUMBERS MODAL -->
+  <div id="phones-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Selected Companies — Mobile / Phone Numbers</h3>
+      <div id="phones-body" class="lead-preview" style="max-height:55vh;overflow-y:auto;"></div>
+      <div class="modal-actions">
+        <button id="btn-close-phones" class="btn btn-primary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>API &amp; Email Settings (Free Tier)</h3>
+      <div class="form-group">
+        <label for="set-gemini">Gemini API Key (Free from aistudio.google.com)</label>
+        <input id="set-gemini" type="password" placeholder="AIza..." />
+      </div>
+      <div class="form-group">
+        <label for="set-serper">Serper.dev API Key (Optional — Free 2,500 Real Google Maps Searches at serper.dev)</label>
+        <input id="set-serper" type="text" placeholder="Paste Serper API key for real Google Maps results" />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="set-smtp-host">SMTP Host</label>
+          <input id="set-smtp-host" type="text" value="smtp.gmail.com" />
+        </div>
+        <div class="form-group">
+          <label for="set-smtp-port">SMTP Port</label>
+          <input id="set-smtp-port" type="text" value="587" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="set-smtp-user">Your Email (SMTP User)</label>
+          <input id="set-smtp-user" type="email" placeholder="you@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label for="set-smtp-pass">Gmail App Password (16 letters)</label>
+          <input id="set-smtp-pass" type="text" placeholder="16-char app password" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="set-sender-name">Your Name</label>
+          <input id="set-sender-name" type="text" placeholder="e.g., Karthik" />
+        </div>
+        <div class="form-group">
+          <label for="set-sender-company">Your Company</label>
+          <input id="set-sender-company" type="text" placeholder="e.g., TechFlow Solutions" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-close-settings" class="btn btn-outline">Cancel</button>
+        <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
