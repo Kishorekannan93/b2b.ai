@@ -4,7 +4,6 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const pdfParse = require('pdf-parse');
 
 const db = require('./services/db');
 const ai = require('./services/ai');
@@ -443,6 +442,8 @@ app.post('/api/extract-pdf', async (req, res) => {
   const { dataBase64 } = req.body || {};
   if (!dataBase64) return res.status(400).json({ error: 'dataBase64 is required' });
   try {
+    if (!global.DOMMatrix) global.DOMMatrix = class {};
+    const pdfParse = require('pdf-parse');
     const buffer = Buffer.from(dataBase64, 'base64');
     let text = '';
     if (typeof pdfParse === 'function') {
