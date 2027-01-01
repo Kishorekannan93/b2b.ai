@@ -1,6 +1,296 @@
 {
   "leads": [
     {
+      "id": "bdd8510b-f380-4cc3-8b54-4a4a26926bc4",
+      "companyName": "Eagle",
+      "website": "https://www.eaglehitechsoftclou.com/",
+      "email": "eagle@eagleair.in",
+      "allEmails": [
+        "eagle@eagleair.in",
+        "chennai1@eagle.in"
+      ],
+      "phone": "+91 63836 11233",
+      "allPhones": [],
+      "contactUrl": "https://www.eaglehitechsoftclou.com/contact",
+      "careersUrl": "https://www.eaglehitechsoftclou.com/careers",
+      "summary": "Eagle Hi-Tech Softclou Pvt Ltd - dependable software, automation, cloud, and IT services for growing businesses.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Eagle",
+      "body": "Hello Eagle Team,\n\nI came across Eagle while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Eagle?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:47:24.097Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "85a75873-088a-4fc1-ac83-1b0a6134a329",
+      "companyName": "Ninos IT Solution",
+      "website": "https://www.ninositsolution.com/",
+      "email": "hr@ninositsolution.com",
+      "allEmails": [
+        "hr@ninositsolution.com",
+        "info@ninositsolution.com",
+        "support@ninositsolution.com"
+      ],
+      "phone": "+91 99624 11492",
+      "allPhones": [
+        "+91 9962211492"
+      ],
+      "contactUrl": "",
+      "careersUrl": "https://www.ninositsolution.com/careers",
+      "summary": "Ninos IT Solution provides mobile app development, web development, software development and digital marketing services in Chennai. Contact us for business solutions.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Ninos IT Solution",
+      "body": "Hello Ninos IT Solution Team,\n\nI came across Ninos IT Solution while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Ninos IT Solution?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:47:07.255Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "b4214bed-d089-4c04-9eac-08955c53319d",
+      "companyName": "Top Tech Developers",
+      "website": "https://toptechdevelopers.com/",
+      "email": "toptech324@gmail.com",
+      "allEmails": [
+        "toptech324@gmail.com",
+        "toptechcontrol@gmail.com"
+      ],
+      "phone": "+91 80569 97651",
+      "allPhones": [],
+      "contactUrl": "https://toptechdevelopers.com/contact",
+      "careersUrl": "https://toptechdevelopers.com/careers",
+      "summary": "Discover final-year academic projects, verified IEEE topics, student internships, in-plant training, and custom enterprise software development at Top Tech Developers Chennai.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Top Tech Developers",
+      "body": "Hello Top Tech Developers Team,\n\nI came across Top Tech Developers while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Top Tech Developers?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:47:06.540Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "a5e8bbb8-532f-4caf-84e8-b1e9243132ad",
+      "companyName": "Riyadvi Software Technologies Private Limited",
+      "website": "https://riyadvisoftwaretechnologies.com/",
+      "email": "info@riyadvisoftwaretechnologies.com",
+      "allEmails": [
+        "info@riyadvisoftwaretechnologies.com"
+      ],
+      "phone": "+91 80724 87427",
+      "allPhones": [
+        "+918072487427",
+        "+91 8072487427",
+        "6921172466"
+      ],
+      "contactUrl": "",
+      "careersUrl": "https://riyadvisoftwaretechnologies.com/careers",
+      "summary": "Riyadvi Software Technologies offers bespoke IT solutions, website development, and consulting services tailored to empower your business.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Riyadvi Software Technologies Private Limited",
+      "body": "Hello Riyadvi Software Technologies Private Limited Team,\n\nI came across Riyadvi Software Technologies Private Limited while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Riyadvi Software Technologies Private Limited?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:47:04.387Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "79f519a8-fe03-47c3-9b42-8efbeda245ef",
+      "companyName": "Fues Technology Solutions",
+      "website": "https://fuestech.com/",
+      "email": "info@fuestech.com",
+      "allEmails": [
+        "info@fuestech.com"
+      ],
+      "phone": "+91 93449 40474",
+      "allPhones": [
+        "%20+91%209344940474",
+        "+919344940474",
+        "+91 9344940474"
+      ],
+      "contactUrl": "",
+      "careersUrl": "https://fuestech.com/careers",
+      "summary": "Fues Technology Solutions, a top software company in chennai, provides innovative web, mobile, and ERP solutions that empower businesses to grow with tech.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Fues Technology Solutions",
+      "body": "Hello Fues Technology Solutions Team,\n\nI came across Fues Technology Solutions while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Fues Technology Solutions?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:47:03.006Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "d918cbd4-5bb8-4bbe-b46c-8ace38c17da5",
+      "companyName": "Fusiontec Software",
+      "website": "https://fusiontec.com/",
+      "email": "sales@fusiontec.com",
+      "allEmails": [
+        "sales@fusiontec.com"
+      ],
+      "phone": "+91 98416 99962",
+      "allPhones": [
+        "+914446072076",
+        "+919841699963",
+        "+919841446699",
+        "9841699963",
+        "6007101001"
+      ],
+      "contactUrl": "",
+      "careersUrl": "https://fusiontec.com/careers",
+      "summary": "Delivering enterprise-grade software solutions that bridge hardware and software with intelligent, end-to-end systems—ensuring seamless experiences from edge devices to cloud infrastructure. Empowering Businesses with Smart IT Solutions Fusiontec Software is a Chennai-based IT and Management Consult",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Fusiontec Software",
+      "body": "Hello Fusiontec Software Team,\n\nI came across Fusiontec Software while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Fusiontec Software?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:47:01.132Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "dcfe6839-ffbc-4a80-aff2-0a4568fc1d54",
+      "companyName": "Wondersoft Private Limited",
+      "website": "https://www.wondersoft.com/",
+      "email": "support@wondersoft.com",
+      "allEmails": [
+        "support@wondersoft.com",
+        "cs@wondersoft.com",
+        "support@whoisin.in"
+      ],
+      "phone": "+91 44 6670 6655",
+      "allPhones": [
+        "+914466706611",
+        "9144667066"
+      ],
+      "contactUrl": "",
+      "careersUrl": "https://www.wondersoft.com/jobs/",
+      "summary": "Wondersoft builds enterprise retail software: point of sale, inventory, promotions and integrations for stores that scale.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Wondersoft Private Limited",
+      "body": "Hello Wondersoft Private Limited Team,\n\nI came across Wondersoft Private Limited while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Wondersoft Private Limited?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:46:59.626Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "93401928-ed92-488b-b7a9-6a64d67c54ab",
+      "companyName": "Trios Technology services",
+      "website": "https://triostechnology.com/",
+      "email": "support@triostechnology.com",
+      "allEmails": [
+        "support@triostechnology.com"
+      ],
+      "phone": "+91 98845 46546",
+      "allPhones": [],
+      "contactUrl": "https://triostechnology.com/contact.php",
+      "careersUrl": "https://triostechnology.com/careers",
+      "summary": "\"Trios Technologies\" is an engineering services company specializing in embedded technologies. We design & develop hardware, firmware, and application software to create products from Ideas/concepts/requirements and manufacture them. Started in 2012, we have been serving the industry for a decade no",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Trios Technology services",
+      "body": "Hello Trios Technology services Team,\n\nI came across Trios Technology services while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Trios Technology services?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:46:57.373Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "38c3d42b-359e-40da-8594-ed46fe237f56",
+      "companyName": "CodeBind Technologies",
+      "website": "https://codebindtechnologies.com/",
+      "email": "info@codebindtechnologies.com",
+      "allEmails": [
+        "info@codebindtechnologies.com"
+      ],
+      "phone": "+91 97896 17617",
+      "allPhones": [
+        "+91 9789617617",
+        "9789617617",
+        "9751111343",
+        "9940408010",
+        "9363 19 9363"
+      ],
+      "contactUrl": "",
+      "careersUrl": "https://codebindtechnologies.com/career/",
+      "summary": "CodeBind Technologies ISO Certified Company: A leading Software and Electronic Products delivering in innovative ideas. We offer best and free Internships and Inplant Training.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for CodeBind Technologies",
+      "body": "Hello CodeBind Technologies Team,\n\nI came across CodeBind Technologies while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support CodeBind Technologies?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:46:53.671Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "67a82a55-3a34-4907-bc40-330db010bdf6",
+      "companyName": "Eagle",
+      "website": "https://www.eaglehitechsoftclou.com/index.html",
+      "email": "eagle@eagleair.in",
+      "allEmails": [
+        "eagle@eagleair.in",
+        "chennai1@eagle.in"
+      ],
+      "phone": "+91 63836 11233",
+      "allPhones": [],
+      "contactUrl": "https://www.eaglehitechsoftclou.com/contact",
+      "careersUrl": "https://www.eaglehitechsoftclou.com/careers",
+      "summary": "Eagle Hi-Tech Softclou Pvt Ltd - dependable software, automation, cloud, and IT services for growing businesses.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Eagle",
+      "body": "Hello Eagle Team,\n\nI came across Eagle while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Eagle?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:46:51.168Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
+      "id": "7e3f1e08-38ea-49e8-ac9b-ec343556a316",
+      "companyName": "Softrate Tech Park",
+      "website": "https://softrateglobal.com/",
+      "email": "careers@softrateglobal.com",
+      "allEmails": [
+        "careers@softrateglobal.com",
+        "helpdesk@softrateglobal.com"
+      ],
+      "phone": "+91 81486 33580",
+      "allPhones": [
+        "+91 8148633580",
+        "+91 9843222170",
+        "04435837253"
+      ],
+      "contactUrl": "https://softrateglobal.com/contact-us.html",
+      "careersUrl": "https://softrateglobal.com/careers",
+      "summary": "Softrate is a software development company offering web, mobile app, e-commerce, and custom software solutions. Fast, secure & affordable services.",
+      "industry": "software companies",
+      "location": "chennai",
+      "productScope": "java",
+      "subject": "Automation & software companies Solution for Softrate Tech Park",
+      "body": "Hello Softrate Tech Park Team,\n\nI came across Softrate Tech Park while researching leading software companies businesses in chennai.\n\nWe specialize in java, helping companies like yours automate daily operations, save time, and improve team efficiency.\n\nWould you be open to a brief 10-minute call this week to explore how we can support Softrate Tech Park?\n\nBest regards,\nKishore Kannan\nkannan solutions",
+      "status": "pending",
+      "createdAt": "2027-01-01T04:46:47.197Z",
+      "sentAt": null,
+      "error": null
+    },
+    {
       "id": "be981cac-4c38-40b1-a489-0ed987799fae",
       "companyName": "VinMeen Infotech",
       "website": "https://www.google.com/goto?url=CAESWAHEIkXXkmQe5I4fGcdvXMv4WgFtGayrIZPYyJp4P35CS1ysQXiSlrGLV7UpQPi4lDbzRkXla-awJaezt0hIAd7Kw79jDN1FLwf05d3S4PtOsKX6ThfgSCU",
