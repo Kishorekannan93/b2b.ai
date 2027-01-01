@@ -1221,14 +1221,17 @@ document.getElementById('btn-match-jobs').addEventListener('click', async () => 
 });
 };
 
-// Bulk WhatsApp Drafts
+// Bulk WhatsApp Drafts (Sequential Queue — never blocked by pop-up blocker)
 document.getElementById('btn-bulk-whatsapp').addEventListener('click', async () => {
   if (selectedIds.size === 0) return alert('Select at least one lead first.');
   const targets = leads.filter(l => selectedIds.has(l.id) && l.phone && l.waStatus !== 'sent');
   if (targets.length === 0) return alert('No pending phone numbers in your selection.');
-  if (!confirm(`Open WhatsApp drafts for ${targets.length} selected contacts? (Allow pop-ups if prompted)`)) return;
 
-  for (const lead of targets) {
+  for (let i = 0; i < targets.length; i++) {
+    const lead = targets[i];
+    const proceed = i === 0 ? true : confirm(`(${i + 1}/${targets.length}) Open WhatsApp for ${lead.companyName} (${lead.phone})? Click Cancel to stop.`);
+    if (!proceed) break;
+
     let num = lead.phone.replace(/[^\d]/g, '');
     if (num.length === 10) num = '91' + num;
     const text = `${lead.subject}\n\n${lead.body}`;
