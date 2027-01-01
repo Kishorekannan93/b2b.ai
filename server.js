@@ -17,8 +17,8 @@ app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-function getEffectiveConfig() {
-  const saved = db.getSettings();
+async function getEffectiveConfig() {
+  const saved = await db.getSettings();
   return {
     geminiApiKey: saved.geminiApiKey || process.env.GEMINI_API_KEY || '',
     serperApiKey: saved.serperApiKey || process.env.SERPER_API_KEY || '',
@@ -31,20 +31,17 @@ function getEffectiveConfig() {
   };
 }
 
-app.get('/api/settings', (req, res) => {
-  const cfg = getEffectiveConfig();
+app.get('/api/settings', async (req, res) => {
+  const cfg = await getEffectiveConfig();
   res.json({
     ...cfg,
-    geminiApiKey: cfg.geminiApiKey ? '********' : '',
-    serperApiKey: cfg.serperApiKey ? '********' : '',
-    smtpPass: cfg.smtpPass ? '********' : '',
     hasGeminiKey: Boolean(cfg.geminiApiKey),
     hasSerperKey: Boolean(cfg.serperApiKey),
     hasSmtpPass: Boolean(cfg.smtpPass)
   });
 });
 
-app.post('/api/settings', (req, res) => {
+app.post('/api/settings', async (req, res) => {
   const body = req.body || {};
   const patch = {};
   if (body.geminiApiKey && body.geminiApiKey !== '********') patch.geminiApiKey = body.geminiApiKey.trim();
@@ -56,14 +53,14 @@ app.post('/api/settings', (req, res) => {
   if (body.senderName !== undefined) patch.senderName = body.senderName.trim();
   if (body.senderCompany !== undefined) patch.senderCompany = body.senderCompany.trim();
 
-  db.saveSettings(patch);
+  await db.saveSettings(patch);
   res.json({ ok: true });
 });
 
 app.post('/api/suggest-industries', async (req, res) => {
   const { productScope } = req.body || {};
   if (!productScope) return res.status(400).json({ error: 'productScope is required' });
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const suggestions = await ai.suggestIndustries(productScope, cfg.geminiApiKey);
   res.json({ suggestions });
 });
@@ -83,8 +80,8 @@ app.post('/api/discover', async (req, res) => {
     return res.status(400).json({ error: 'industry, location, and productScope (or custom template) are required' });
   }
 
-  const cfg = getEffectiveConfig();
-  const existingLeads = db.getLeads();
+  const cfg = await getEffectiveConfig();
+  const existingLeads = await db.getLeads();
   const excludeNames = existingLeads.map(l => l.companyName);
   const limit = Math.min(Number(maxResults) || 6, 50);
   const searchResults = await scraper.searchCompanies(industry, location, limit, cfg.geminiApiKey, excludeNames, cfg.serperApiKey);
@@ -143,15 +140,15 @@ app.post('/api/discover', async (req, res) => {
     });
   }
 
-  const added = db.addLeads(newLeads);
+  const added = await db.addLeads(newLeads);
   res.json({ added, totalFound: searchResults.length });
 });
 
-app.get('/api/leads', (req, res) => {
-  res.json({ leads: db.getLeads() });
+app.get('/api/leads', async (req, res) => {
+  res.json({ leads: await db.getLeads() });
 });
 
-app.put('/api/leads/:id', (req, res) => {
+app.put('/api/leads/:id', async (req, res) => {
   const { id } = req.params;
   const { email, subject, body, companyName } = req.body || {};
   const patch = {};
@@ -160,31 +157,31 @@ app.put('/api/leads/:id', (req, res) => {
   if (body !== undefined) patch.body = ai.cleanPlainText(body);
   if (companyName !== undefined) patch.companyName = companyName.trim();
 
-  const updated = db.updateLead(id, patch);
+  const updated = await db.updateLead(id, patch);
   if (!updated) return res.status(404).json({ error: 'Lead not found' });
   res.json({ lead: updated });
 });
 
-app.delete('/api/leads/:id', (req, res) => {
-  db.deleteLead(req.params.id);
+app.delete('/api/leads/:id', async (req, res) => {
+  await db.deleteLead(req.params.id);
   res.json({ ok: true });
 });
 
-app.post('/api/leads/bulk-delete', (req, res) => {
+app.post('/api/leads/bulk-delete', async (req, res) => {
   const { leadIds } = req.body || {};
   if (!Array.isArray(leadIds) || leadIds.length === 0) {
     return res.status(400).json({ error: 'leadIds array is required' });
   }
-  db.deleteLeads(leadIds);
+  await db.deleteLeads(leadIds);
   res.json({ ok: true });
 });
 
 app.post('/api/leads/:id/regenerate', async (req, res) => {
-  const leads = db.getLeads();
+  const leads = await db.getLeads();
   const lead = leads.find(l => l.id === req.params.id);
   if (!lead) return res.status(404).json({ error: 'Lead not found' });
 
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const draft = await ai.generateOutreachEmail({
     productScope: req.body?.productScope || lead.productScope,
     companyName: lead.companyName,
@@ -196,7 +193,7 @@ app.post('/api/leads/:id/regenerate', async (req, res) => {
     apiKey: cfg.geminiApiKey
   });
 
-  const updated = db.updateLead(lead.id, { subject: draft.subject, body: draft.body });
+  const updated = await db.updateLead(lead.id, { subject: draft.subject, body: draft.body });
   res.json({ lead: updated });
 });
 
@@ -232,12 +229,12 @@ app.post('/api/send-bulk', async (req, res) => {
     return res.status(400).json({ error: 'Select at least one lead to send.' });
   }
 
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   if (!cfg.smtpUser || !cfg.smtpPass) {
     return res.status(400).json({ error: 'Please configure your SMTP Email & App Password in Settings first.' });
   }
 
-  const allLeads = db.getLeads();
+  const allLeads = await db.getLeads();
   const results = [];
 
   let attachments = [];
@@ -254,7 +251,7 @@ app.post('/api/send-bulk', async (req, res) => {
     const lead = allLeads.find(l => l.id === id);
     if (!lead) continue;
     if (!lead.email) {
-      const updated = db.updateLead(id, { status: 'failed', error: 'No email address provided' });
+      const updated = await db.updateLead(id, { status: 'failed', error: 'No email address provided' });
       results.push(updated);
       continue;
     }
@@ -271,14 +268,14 @@ app.post('/api/send-bulk', async (req, res) => {
         body: ai.cleanPlainText(lead.body),
         attachments
       });
-      const updated = db.updateLead(id, {
+      const updated = await db.updateLead(id, {
         status: 'sent',
         sentAt: new Date().toISOString(),
         error: null
       });
       results.push(updated);
     } catch (err) {
-      const updated = db.updateLead(id, {
+      const updated = await db.updateLead(id, {
         status: 'failed',
         error: err.message
       });
@@ -292,15 +289,15 @@ app.post('/api/send-bulk', async (req, res) => {
 app.post('/api/chat', async (req, res) => {
   const { message, context, history } = req.body || {};
   if (!message) return res.status(400).json({ error: 'message is required' });
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const reply = await ai.chatAssistant(message, context, cfg.geminiApiKey, history || []);
   res.json({ reply });
 });
 
 app.get('/api/leads/:id/intel', async (req, res) => {
-  const lead = db.getLeads().find(l => l.id === req.params.id);
+  const lead = (await db.getLeads()).find(l => l.id === req.params.id);
   if (!lead) return res.status(404).json({ error: 'Lead not found' });
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const intel = await ai.getCompanyIntel({
     companyName: lead.companyName,
     website: lead.website,
@@ -324,7 +321,7 @@ app.post('/api/match-jobs', async (req, res) => {
   if (!resumeText || !role || !location) {
     return res.status(400).json({ error: 'resumeText, role, and location are required' });
   }
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const excludeSet = new Set(excludeUrls);
   let jobs = [];
 
@@ -360,7 +357,7 @@ app.post('/api/match-jobs', async (req, res) => {
 
 app.post('/api/voice-reply', async (req, res) => {
   const { customerSpeech, shopName, offerText, history = [] } = req.body || {};
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const prompt = `You are a friendly AI phone caller representing "${shopName || 'our shop'}".
 Weekly Offer / Details: "${offerText || 'Special discounts this week'}".
 Recent conversation: ${history.slice(-4).join(' | ')}
@@ -389,7 +386,7 @@ Reply naturally in 1 to 2 short spoken sentences (plain text only, no asterisks,
 app.get('/api/leads/:id/intel', async (req, res) => {
   const lead = db.getLeads().find(l => l.id === req.params.id);
   if (!lead) return res.status(404).json({ error: 'Lead not found' });
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const intel = await ai.getCompanyIntel({
     companyName: lead.companyName,
     website: lead.website,
@@ -413,7 +410,7 @@ app.post('/api/match-jobs', async (req, res) => {
   if (!resumeText || !role || !location) {
     return res.status(400).json({ error: 'resumeText, role, and location are required' });
   }
-  const cfg = getEffectiveConfig();
+  const cfg = await getEffectiveConfig();
   const excludeSet = new Set(excludeUrls);
   let jobs = [];
 
@@ -447,6 +444,10 @@ app.post('/api/match-jobs', async (req, res) => {
   res.json({ jobs });
 });
 
-app.listen(PORT, () => {
-  console.log(`B2B AI Outreach server running at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`B2B AI Outreach server running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
