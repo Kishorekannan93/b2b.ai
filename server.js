@@ -436,6 +436,62 @@ app.post('/api/match-jobs', async (req, res) => {
   res.json({ jobs });
 });
 
+app.post('/api/tailor-resume', async (req, res) => {
+  const { resumeText, jobDescription, adaptTechStack = true } = req.body || {};
+  if (!resumeText || !jobDescription) {
+    return res.status(400).json({ error: 'resumeText and jobDescription are required' });
+  }
+  const cfg = await getEffectiveConfig();
+  const tailored = await ai.tailorResume({
+    resumeText,
+    jobDescription,
+    adaptTechStack,
+    apiKey: cfg.geminiApiKey
+  });
+  res.json({ tailored });
+});
+
+app.post('/api/import-contacts', async (req, res) => {
+  const { rawText, subject = 'Business / Job Inquiry', body = '' } = req.body || {};
+  if (!rawText) return res.status(400).json({ error: 'rawText is required' });
+
+  const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+  const phoneRegex = /(?:\+91[\s-]?)?[6-9]\d{9}/g;
+
+  const emails = Array.from(new Set(rawText.match(emailRegex) || []));
+  const phones = Array.from(new Set((rawText.match(phoneRegex) || []).map(p => p.replace(/\s+/g, ''))));
+
+  const newLeads = [];
+  const maxLen = Math.max(emails.length, phones.length);
+  for (let i = 0; i < maxLen; i++) {
+    const email = emails[i] || '';
+    const phone = phones[i] || '';
+    const label = email ? email.split('@')[1] || email : phone;
+    newLeads.push({
+      id: crypto.randomUUID(),
+      companyName: `Imported Contact (${label})`,
+      website: `imported://${label}-${i}`,
+      email,
+      allEmails: email ? [email] : [],
+      phone,
+      allPhones: phone ? [phone] : [],
+      summary: 'Imported from file',
+      industry: 'Imported',
+      location: '-',
+      productScope: 'Imported',
+      subject: ai.cleanPlainText(subject),
+      body: ai.cleanPlainText(body || 'Hello,\n\nPlease find my details attached.\n\nBest regards'),
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      sentAt: null,
+      error: null
+    });
+  }
+
+  const added = await db.addLeads(newLeads);
+  res.json({ added, emailsFound: emails.length, phonesFound: phones.length });
+});
+
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`B2B AI Outreach server running at http://localhost:${PORT}`);

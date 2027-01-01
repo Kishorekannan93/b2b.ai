@@ -220,6 +220,50 @@ Return ONLY a JSON array of objects with keys "company", "title", "matchReason",
   ];
 }
 
+async function tailorResume({ resumeText, jobDescription, adaptTechStack = true, apiKey }) {
+  const techInstruction = adaptTechStack
+    ? 'Adapt and highlight the tech stack, tools, and keywords to match the Job Description while keeping the candidate experience realistic.'
+    : 'Keep the candidate\'s original tech stack, only rewording bullets to be ATS-friendly for the Job Description.';
+
+  const prompt = `You are an expert ATS Resume Writer.
+Base Resume:
+"${resumeText}"
+
+Target Job Description:
+"${jobDescription}"
+
+RULES:
+- Rewrite the resume content to be 100% ATS-friendly and tailored to the Job Description.
+- ${techInstruction}
+- Output ONLY valid JSON with keys:
+  "name": string,
+  "contactLine": string,
+  "summary": string,
+  "skills": string (comma-separated),
+  "experience": array of strings (bullet points),
+  "projects": array of strings (bullet points),
+  "education": string
+- No markdown asterisks (* or **). Plain clean text only.`;
+
+  const raw = await callGemini(prompt, apiKey);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+      if (parsed.summary) return parsed;
+    } catch {}
+  }
+
+  return {
+    name: 'Candidate Name',
+    contactLine: 'Email | Phone | Location',
+    summary: cleanPlainText(resumeText).slice(0, 300),
+    skills: 'Java, Spring Boot, React.js, Node.js, SQL, REST APIs',
+    experience: ['Tailored experience matching the target job description.'],
+    projects: ['Full-stack project aligned with role requirements.'],
+    education: 'B.E. / B.Tech in Computer Science'
+  };
+}
+
 module.exports = {
   cleanPlainText,
   suggestIndustries,
@@ -227,5 +271,6 @@ module.exports = {
   chatAssistant,
   applyCustomTemplate,
   getCompanyIntel,
-  matchJobs
+  matchJobs,
+  tailorResume
 };

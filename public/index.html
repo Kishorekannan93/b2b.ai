@@ -18,6 +18,7 @@
       <button class="tab-btn" data-tab="outreach">Review &amp; Send <span id="badge-pending" class="badge">0</span></button>
       <button class="tab-btn" data-tab="tracking">Tracking</button>
       <button class="tab-btn" data-tab="jobs">Job Matcher</button>
+      <button class="tab-btn" data-tab="ats">ATS Resume</button>
       <button class="tab-btn" data-tab="voice">AI Voice Call</button>
       <button class="tab-btn" data-tab="chat">AI Chat Support</button>
     </nav>
@@ -86,6 +87,10 @@
             Attach Resume (PDF/DOC)
             <input type="file" id="resume-upload" accept=".pdf,.doc,.docx" style="display:none;" />
           </label>
+          <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+            Import Emails/Numbers (.txt/.csv)
+            <input type="file" id="contacts-upload" accept=".txt,.csv" style="display:none;" />
+          </label>
           <span id="resume-status" class="muted" style="margin:0;font-size:0.8rem;">No resume attached</span>
         </div>
         <div class="toolbar-right" style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -146,6 +151,36 @@
         <button id="btn-match-jobs" class="btn btn-primary">Find Matching Jobs</button>
       </div>
       <div id="jobs-results" class="leads-grid"></div>
+    </section>
+
+    <!-- TAB: ATS RESUME TAILOR & PDF -->
+    <section id="tab-ats" class="tab-panel">
+      <div class="card">
+        <h2>ATS Resume Tailor &amp; Instant PDF</h2>
+        <p class="muted">Paste your base resume and the target Job Description. AI will tailor your summary, skills, and bullets to be 100% ATS-friendly without changing the clean layout.</p>
+        <div class="form-group">
+          <label for="ats-resume-input">Your Base Resume (Paste Text)</label>
+          <textarea id="ats-resume-input" rows="5" placeholder="Paste your current resume text here..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="ats-jd-input">Target Job Description (JD)</label>
+          <textarea id="ats-jd-input" rows="4" placeholder="Paste the company's Job Description here..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="ats-adapt-tech" checked />
+            Adapt Tech Stack &amp; Keywords to Match Job Description
+          </label>
+        </div>
+        <div class="lead-actions">
+          <button id="btn-tailor-resume" class="btn btn-primary">Generate ATS Resume</button>
+          <button id="btn-download-ats-pdf" class="btn btn-secondary hidden">Download / Print PDF</button>
+        </div>
+      </div>
+
+      <div id="ats-preview-card" class="card hidden" style="background:#fff;color:#111;">
+        <div id="ats-preview-content" style="font-family:Georgia,serif;line-height:1.5;"></div>
+      </div>
     </section>
 
     <!-- TAB 4: AI VOICE CALL SIMULATOR (100% FREE) -->

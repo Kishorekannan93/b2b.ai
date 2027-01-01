@@ -58,6 +58,7 @@ function renderLeads() {
       <div class="lead-actions">
         <button class="btn btn-secondary btn-sm" onclick="openEditModal('${lead.id}')">Edit Email / Content</button>
         <button class="btn btn-outline btn-sm" onclick="openIntelModal('${lead.id}')">History / 10 Details</button>
+        ${lead.phone ? `<button class="btn btn-outline btn-sm" onclick="openWhatsAppDraft('${lead.id}')">WhatsApp Draft</button>` : ''}
         <button class="btn btn-outline btn-sm" onclick="regenerateLead('${lead.id}')">Regenerate AI</button>
         <button class="btn btn-danger btn-sm" onclick="deleteLead('${lead.id}')">Delete</button>
       </div>
@@ -226,6 +227,86 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
+window.openWhatsAppDraft = function(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead || !lead.phone) return alert('No phone number available for this lead.');
+  let num = lead.phone.replace(/[^\d]/g, '');
+  if (num.length === 10) num = '91' + num;
+  const text = `${lead.subject}\n\n${lead.body}`;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+};
+
+// Import Contacts (.txt / .csv)
+document.getElementById('contacts-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawText = reader.result;
+    const defaultBody = document.getElementById('tpl-body')?.value.trim() || '';
+    const res = await fetch('/api/import-contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rawText, body: defaultBody })
+    });
+    const data = await res.json();
+    alert(`Imported ${data.added?.length || 0} contacts (${data.emailsFound} emails, ${data.phonesFound} phones).`);
+    await loadLeads();
+  };
+  reader.readAsText(file);
+});
+
+// ATS Resume Tailor & Instant PDF
+document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
+  const resumeText = document.getElementById('ats-resume-input').value.trim();
+  const jobDescription = document.getElementById('ats-jd-input').value.trim();
+  const adaptTechStack = document.getElementById('ats-adapt-tech').checked;
+  if (!resumeText || !jobDescription) return alert('Please paste both your Base Resume and Target Job Description.');
+
+  const btn = document.getElementById('btn-tailor-resume');
+  btn.textContent = 'Tailoring Resume...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/tailor-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resumeText, jobDescription, adaptTechStack })
+    });
+    const data = await res.json();
+    const r = data.tailored;
+    const html = `
+      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
+      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+    `;
+    document.getElementById('ats-preview-content').innerHTML = html;
+    document.getElementById('ats-preview-card').classList.remove('hidden');
+    document.getElementById('btn-download-ats-pdf').classList.remove('hidden');
+  } finally {
+    btn.textContent = 'Generate ATS Resume';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
+  const content = document.getElementById('ats-preview-content').innerHTML;
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+});
+
 // Job Matcher (Last 15 Days, No Duplicates)
 const seenJobUrls = [];
 document.getElementById('btn-match-jobs').addEventListener('click', async () => {
@@ -354,6 +435,86 @@ document.getElementById('resume-upload').addEventListener('change', e => {
   reader.readAsDataURL(file);
 });
 
+window.openWhatsAppDraft = function(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead || !lead.phone) return alert('No phone number available for this lead.');
+  let num = lead.phone.replace(/[^\d]/g, '');
+  if (num.length === 10) num = '91' + num;
+  const text = `${lead.subject}\n\n${lead.body}`;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+};
+
+// Import Contacts (.txt / .csv)
+document.getElementById('contacts-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawText = reader.result;
+    const defaultBody = document.getElementById('tpl-body')?.value.trim() || '';
+    const res = await fetch('/api/import-contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rawText, body: defaultBody })
+    });
+    const data = await res.json();
+    alert(`Imported ${data.added?.length || 0} contacts (${data.emailsFound} emails, ${data.phonesFound} phones).`);
+    await loadLeads();
+  };
+  reader.readAsText(file);
+});
+
+// ATS Resume Tailor & Instant PDF
+document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
+  const resumeText = document.getElementById('ats-resume-input').value.trim();
+  const jobDescription = document.getElementById('ats-jd-input').value.trim();
+  const adaptTechStack = document.getElementById('ats-adapt-tech').checked;
+  if (!resumeText || !jobDescription) return alert('Please paste both your Base Resume and Target Job Description.');
+
+  const btn = document.getElementById('btn-tailor-resume');
+  btn.textContent = 'Tailoring Resume...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/tailor-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resumeText, jobDescription, adaptTechStack })
+    });
+    const data = await res.json();
+    const r = data.tailored;
+    const html = `
+      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
+      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+    `;
+    document.getElementById('ats-preview-content').innerHTML = html;
+    document.getElementById('ats-preview-card').classList.remove('hidden');
+    document.getElementById('btn-download-ats-pdf').classList.remove('hidden');
+  } finally {
+    btn.textContent = 'Generate ATS Resume';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
+  const content = document.getElementById('ats-preview-content').innerHTML;
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+});
+
 // Job Matcher (Last 15 Days, No Duplicates)
 const seenJobUrls = [];
 document.getElementById('btn-match-jobs').addEventListener('click', async () => {
@@ -450,6 +611,86 @@ document.getElementById('resume-upload').addEventListener('change', e => {
     }
   };
   reader.readAsDataURL(file);
+});
+
+window.openWhatsAppDraft = function(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead || !lead.phone) return alert('No phone number available for this lead.');
+  let num = lead.phone.replace(/[^\d]/g, '');
+  if (num.length === 10) num = '91' + num;
+  const text = `${lead.subject}\n\n${lead.body}`;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+};
+
+// Import Contacts (.txt / .csv)
+document.getElementById('contacts-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawText = reader.result;
+    const defaultBody = document.getElementById('tpl-body')?.value.trim() || '';
+    const res = await fetch('/api/import-contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rawText, body: defaultBody })
+    });
+    const data = await res.json();
+    alert(`Imported ${data.added?.length || 0} contacts (${data.emailsFound} emails, ${data.phonesFound} phones).`);
+    await loadLeads();
+  };
+  reader.readAsText(file);
+});
+
+// ATS Resume Tailor & Instant PDF
+document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
+  const resumeText = document.getElementById('ats-resume-input').value.trim();
+  const jobDescription = document.getElementById('ats-jd-input').value.trim();
+  const adaptTechStack = document.getElementById('ats-adapt-tech').checked;
+  if (!resumeText || !jobDescription) return alert('Please paste both your Base Resume and Target Job Description.');
+
+  const btn = document.getElementById('btn-tailor-resume');
+  btn.textContent = 'Tailoring Resume...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/tailor-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resumeText, jobDescription, adaptTechStack })
+    });
+    const data = await res.json();
+    const r = data.tailored;
+    const html = `
+      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
+      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+    `;
+    document.getElementById('ats-preview-content').innerHTML = html;
+    document.getElementById('ats-preview-card').classList.remove('hidden');
+    document.getElementById('btn-download-ats-pdf').classList.remove('hidden');
+  } finally {
+    btn.textContent = 'Generate ATS Resume';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
+  const content = document.getElementById('ats-preview-content').innerHTML;
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
 });
 
 // Job Matcher (Last 15 Days, No Duplicates)
@@ -549,6 +790,86 @@ document.getElementById('resume-upload').addEventListener('change', e => {
     }
   };
   reader.readAsDataURL(file);
+});
+
+window.openWhatsAppDraft = function(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead || !lead.phone) return alert('No phone number available for this lead.');
+  let num = lead.phone.replace(/[^\d]/g, '');
+  if (num.length === 10) num = '91' + num;
+  const text = `${lead.subject}\n\n${lead.body}`;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+};
+
+// Import Contacts (.txt / .csv)
+document.getElementById('contacts-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawText = reader.result;
+    const defaultBody = document.getElementById('tpl-body')?.value.trim() || '';
+    const res = await fetch('/api/import-contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rawText, body: defaultBody })
+    });
+    const data = await res.json();
+    alert(`Imported ${data.added?.length || 0} contacts (${data.emailsFound} emails, ${data.phonesFound} phones).`);
+    await loadLeads();
+  };
+  reader.readAsText(file);
+});
+
+// ATS Resume Tailor & Instant PDF
+document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
+  const resumeText = document.getElementById('ats-resume-input').value.trim();
+  const jobDescription = document.getElementById('ats-jd-input').value.trim();
+  const adaptTechStack = document.getElementById('ats-adapt-tech').checked;
+  if (!resumeText || !jobDescription) return alert('Please paste both your Base Resume and Target Job Description.');
+
+  const btn = document.getElementById('btn-tailor-resume');
+  btn.textContent = 'Tailoring Resume...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/tailor-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resumeText, jobDescription, adaptTechStack })
+    });
+    const data = await res.json();
+    const r = data.tailored;
+    const html = `
+      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
+      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+    `;
+    document.getElementById('ats-preview-content').innerHTML = html;
+    document.getElementById('ats-preview-card').classList.remove('hidden');
+    document.getElementById('btn-download-ats-pdf').classList.remove('hidden');
+  } finally {
+    btn.textContent = 'Generate ATS Resume';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
+  const content = document.getElementById('ats-preview-content').innerHTML;
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
 });
 
 // Job Matcher (Last 15 Days, No Duplicates)
@@ -672,6 +993,86 @@ document.getElementById('resume-upload').addEventListener('change', e => {
     }
   };
   reader.readAsDataURL(file);
+});
+
+window.openWhatsAppDraft = function(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead || !lead.phone) return alert('No phone number available for this lead.');
+  let num = lead.phone.replace(/[^\d]/g, '');
+  if (num.length === 10) num = '91' + num;
+  const text = `${lead.subject}\n\n${lead.body}`;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+};
+
+// Import Contacts (.txt / .csv)
+document.getElementById('contacts-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawText = reader.result;
+    const defaultBody = document.getElementById('tpl-body')?.value.trim() || '';
+    const res = await fetch('/api/import-contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rawText, body: defaultBody })
+    });
+    const data = await res.json();
+    alert(`Imported ${data.added?.length || 0} contacts (${data.emailsFound} emails, ${data.phonesFound} phones).`);
+    await loadLeads();
+  };
+  reader.readAsText(file);
+});
+
+// ATS Resume Tailor & Instant PDF
+document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
+  const resumeText = document.getElementById('ats-resume-input').value.trim();
+  const jobDescription = document.getElementById('ats-jd-input').value.trim();
+  const adaptTechStack = document.getElementById('ats-adapt-tech').checked;
+  if (!resumeText || !jobDescription) return alert('Please paste both your Base Resume and Target Job Description.');
+
+  const btn = document.getElementById('btn-tailor-resume');
+  btn.textContent = 'Tailoring Resume...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/tailor-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resumeText, jobDescription, adaptTechStack })
+    });
+    const data = await res.json();
+    const r = data.tailored;
+    const html = `
+      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
+      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+    `;
+    document.getElementById('ats-preview-content').innerHTML = html;
+    document.getElementById('ats-preview-card').classList.remove('hidden');
+    document.getElementById('btn-download-ats-pdf').classList.remove('hidden');
+  } finally {
+    btn.textContent = 'Generate ATS Resume';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
+  const content = document.getElementById('ats-preview-content').innerHTML;
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
 });
 
 // Job Matcher (Last 15 Days, No Duplicates)
@@ -959,6 +1360,86 @@ document.getElementById('resume-upload').addEventListener('change', e => {
     }
   };
   reader.readAsDataURL(file);
+});
+
+window.openWhatsAppDraft = function(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead || !lead.phone) return alert('No phone number available for this lead.');
+  let num = lead.phone.replace(/[^\d]/g, '');
+  if (num.length === 10) num = '91' + num;
+  const text = `${lead.subject}\n\n${lead.body}`;
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, '_blank');
+};
+
+// Import Contacts (.txt / .csv)
+document.getElementById('contacts-upload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const rawText = reader.result;
+    const defaultBody = document.getElementById('tpl-body')?.value.trim() || '';
+    const res = await fetch('/api/import-contacts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rawText, body: defaultBody })
+    });
+    const data = await res.json();
+    alert(`Imported ${data.added?.length || 0} contacts (${data.emailsFound} emails, ${data.phonesFound} phones).`);
+    await loadLeads();
+  };
+  reader.readAsText(file);
+});
+
+// ATS Resume Tailor & Instant PDF
+document.getElementById('btn-tailor-resume').addEventListener('click', async () => {
+  const resumeText = document.getElementById('ats-resume-input').value.trim();
+  const jobDescription = document.getElementById('ats-jd-input').value.trim();
+  const adaptTechStack = document.getElementById('ats-adapt-tech').checked;
+  if (!resumeText || !jobDescription) return alert('Please paste both your Base Resume and Target Job Description.');
+
+  const btn = document.getElementById('btn-tailor-resume');
+  btn.textContent = 'Tailoring Resume...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/tailor-resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resumeText, jobDescription, adaptTechStack })
+    });
+    const data = await res.json();
+    const r = data.tailored;
+    const html = `
+      <h2 style="margin-bottom:4px;color:#111;">${escapeHtml(r.name)}</h2>
+      <div style="font-size:0.9rem;color:#444;margin-bottom:12px;">${escapeHtml(r.contactLine)}</div>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:10px 0 6px;">PROFESSIONAL SUMMARY</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.summary)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">TECHNICAL SKILLS</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.skills)}</p>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EXPERIENCE</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.experience || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">PROJECTS</h3>
+      <ul style="padding-left:20px;font-size:0.95rem;">${(r.projects || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+      <h3 style="border-bottom:1px solid #ccc;padding-bottom:3px;margin:12px 0 6px;">EDUCATION</h3>
+      <p style="font-size:0.95rem;">${escapeHtml(r.education)}</p>
+    `;
+    document.getElementById('ats-preview-content').innerHTML = html;
+    document.getElementById('ats-preview-card').classList.remove('hidden');
+    document.getElementById('btn-download-ats-pdf').classList.remove('hidden');
+  } finally {
+    btn.textContent = 'Generate ATS Resume';
+    btn.disabled = false;
+  }
+});
+
+document.getElementById('btn-download-ats-pdf').addEventListener('click', () => {
+  const content = document.getElementById('ats-preview-content').innerHTML;
+  const win = window.open('', '_blank');
+  win.document.write(`<html><head><title>ATS Resume</title><style>body{font-family:Georgia,serif;padding:30px;max-width:800px;margin:auto;line-height:1.5;color:#111;}</style></head><body>${content}</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
 });
 
 // Job Matcher (Last 15 Days, No Duplicates)
