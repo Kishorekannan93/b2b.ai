@@ -200,29 +200,19 @@ app.post('/api/leads/:id/regenerate', async (req, res) => {
   res.json({ lead: updated });
 });
 
-const RESUME_META_FILE = path.join(__dirname, 'data', 'resume_meta.json');
-
-app.get('/api/resume', (req, res) => {
-  if (fs.existsSync(RESUME_META_FILE)) {
-    try {
-      const meta = JSON.parse(fs.readFileSync(RESUME_META_FILE, 'utf8'));
-      if (meta.path && fs.existsSync(meta.path)) {
-        return res.json({ hasResume: true, filename: meta.filename });
-      }
-    } catch {}
+app.get('/api/resume', async (req, res) => {
+  const settings = await db.getSettings();
+  if (settings.resume && settings.resume.filename && settings.resume.dataBase64) {
+    return res.json({ hasResume: true, filename: settings.resume.filename });
   }
   res.json({ hasResume: false, filename: '' });
 });
 
-app.post('/api/upload-resume', (req, res) => {
+app.post('/api/upload-resume', async (req, res) => {
   const { filename, dataBase64 } = req.body || {};
   if (!filename || !dataBase64) return res.status(400).json({ error: 'filename and dataBase64 required' });
-  const dataDir = path.join(__dirname, 'data');
-  if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
   const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const filePath = path.join(dataDir, `resume_${safeName}`);
-  fs.writeFileSync(filePath, Buffer.from(dataBase64, 'base64'));
-  fs.writeFileSync(RESUME_META_FILE, JSON.stringify({ filename: safeName, path: filePath }));
+  await db.saveSettings({ resume: { filename: safeName, dataBase64 } });
   res.json({ ok: true, filename: safeName });
 });
 
@@ -241,13 +231,12 @@ app.post('/api/send-bulk', async (req, res) => {
   const results = [];
 
   let attachments = [];
-  if (fs.existsSync(RESUME_META_FILE)) {
-    try {
-      const meta = JSON.parse(fs.readFileSync(RESUME_META_FILE, 'utf8'));
-      if (meta.path && fs.existsSync(meta.path)) {
-        attachments = [{ filename: meta.filename, path: meta.path }];
-      }
-    } catch {}
+  const savedSettings = await db.getSettings();
+  if (savedSettings.resume && savedSettings.resume.filename && savedSettings.resume.dataBase64) {
+    attachments = [{
+      filename: savedSettings.resume.filename,
+      content: Buffer.from(savedSettings.resume.dataBase64, 'base64')
+    }];
   }
 
   for (const id of leadIds) {
