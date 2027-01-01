@@ -161,17 +161,21 @@ async function searchCompanies(industry, location, maxResults = 8, apiKey = '', 
   const results = [];
   const excludeSet = new Set(excludeNames.map(n => n.toLowerCase()));
 
-  // 0. Real Google Maps / Places via Serper.dev (Free 2,500 queries)
+  // 0. Real Google Maps / Places via Serper.dev (Multi-query + Paginated)
   if (serperApiKey) {
-    try {
-      const res = await fetch('https://google.serper.dev/places', {
-        method: 'POST',
-        headers: {
-          'X-API-KEY': serperApiKey,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ q: query, num: Math.min(maxResults, 20) })
-      });
+    const baseQueries = [industry];
+    if (/software|it\b|tech|developer/i.test(industry)) {
+      baseQueries.push('IT company', 'software development company', 'IT solutions', 'software solutions', 'tech startups');
+    }
+    for (const qTerm of baseQueries) {
+      if (results.length >= maxResults) break;
+      for (let page = 1; page <= 3 && results.length < maxResults; page++) {
+        try {
+          const res = await fetch('https://google.serper.dev/places', {
+            method: 'POST',
+            headers: { 'X-API-KEY': serperApiKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ q: `${qTerm} in ${location}`, num: 20, page })
+          });
       if (res.ok) {
         const data = await res.json();
         for (const place of data.places || []) {
@@ -194,6 +198,7 @@ async function searchCompanies(industry, location, maxResults = 8, apiKey = '', 
                 }
               } catch { continue; }
             }
+            excludeSet.add(place.title.toLowerCase());
             results.push({
               title: place.title,
               website: siteUrl,
@@ -203,7 +208,9 @@ async function searchCompanies(industry, location, maxResults = 8, apiKey = '', 
           }
         }
       }
-    } catch { }
+        } catch { break; }
+      }
+    }
   }
 
   // 1. Try DuckDuckGo Lite
