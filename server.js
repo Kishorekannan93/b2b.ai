@@ -35,6 +35,9 @@ app.get('/api/settings', async (req, res) => {
   const cfg = await getEffectiveConfig();
   res.json({
     ...cfg,
+    geminiApiKey: cfg.geminiApiKey ? '********' : '',
+    serperApiKey: cfg.serperApiKey ? '********' : '',
+    smtpPass: cfg.smtpPass ? '********' : '',
     hasGeminiKey: Boolean(cfg.geminiApiKey),
     hasSerperKey: Boolean(cfg.serperApiKey),
     hasSmtpPass: Boolean(cfg.smtpPass)
