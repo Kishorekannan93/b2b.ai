@@ -1,6 +1,13 @@
 let leads = [];
 let selectedIds = new Set();
 
+// Mobile menu toggle
+const menuToggle = document.getElementById('menu-toggle');
+const navTabs = document.getElementById('nav-tabs');
+if (menuToggle && navTabs) {
+  menuToggle.addEventListener('click', () => navTabs.classList.toggle('open'));
+}
+
 // Tab switching
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -8,6 +15,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+    if (navTabs) navTabs.classList.remove('open');
   });
 });
 
